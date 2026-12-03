@@ -7,6 +7,7 @@ Canvas {
 
     required property url iconSource
     readonly property rect untrimmed: Qt.rect(0, 0, 1, 1)
+    property bool ready: false
     property rect bounds: untrimmed
     property url loadedSource: ""
 
@@ -17,25 +18,37 @@ Canvas {
     function loadSource() {
         if (!available)
             return;
-        if (String(loadedSource))
+        // Reopening a popup can restore the Canvas without changing the icon.
+        if (String(loadedSource) === String(iconSource) && ready)
+            return;
+        if (String(loadedSource) && String(loadedSource) !== String(iconSource))
             unloadImage(loadedSource);
-        bounds = untrimmed;
         loadedSource = iconSource;
         if (String(loadedSource)) {
             loadImage(loadedSource, Qt.size(width, height));
             if (isImageLoaded(loadedSource))
                 requestPaint();
+            else if (isImageError(loadedSource))
+                ready = true;
         }
     }
 
     onAvailableChanged: loadSource()
-    onIconSourceChanged: loadSource()
+    onIconSourceChanged: {
+        ready = false;
+        bounds = untrimmed;
+        loadSource();
+    }
     onImageLoaded: {
         if (isImageLoaded(loadedSource))
             requestPaint();
+        else if (isImageError(loadedSource))
+            ready = true;
     }
 
     onPaint: {
+        if (ready)
+            return;
         const ctx = getContext("2d");
         if (!ctx || !isImageLoaded(loadedSource))
             return;
@@ -54,10 +67,11 @@ Canvas {
                 bottom = y;
             }
         }
-        if (right < left)
-            return;
-        left = Math.max(0, left - 1);
-        top = Math.max(0, top - 1);
-        bounds = Qt.rect(left / width, top / height, (Math.min(width, right + 2) - left) / width, (Math.min(height, bottom + 2) - top) / height);
+        if (right >= left) {
+            left = Math.max(0, left - 1);
+            top = Math.max(0, top - 1);
+            bounds = Qt.rect(left / width, top / height, (Math.min(width, right + 2) - left) / width, (Math.min(height, bottom + 2) - top) / height);
+        }
+        ready = true;
     }
 }

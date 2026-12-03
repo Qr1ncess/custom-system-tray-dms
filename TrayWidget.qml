@@ -73,6 +73,7 @@ PluginComponent {
                 }
             }
 
+            readonly property real iconScale: strip.Screen.devicePixelRatio
             readonly property bool vertical: root.isVertical
             readonly property var options: root.pluginData
             readonly property bool squareCells: options.squareCells !== false
@@ -182,12 +183,26 @@ PluginComponent {
                 Item {
                     id: inlineReveal
 
-                    property real progress: strip.inlineExpanded && !root.revealInPopup ? 1 : 0
-                    visible: progress > 0 && strip.hasFoldedItems && !root.revealInPopup
-                    enabled: strip.inlineExpanded
+                    property bool artworkVisible: false
+                    property real progress: strip.inlineExpanded && artworkVisible && !root.revealInPopup ? 1 : 0
+                    visible: strip.hasFoldedItems && !root.revealInPopup
+                    enabled: strip.inlineExpanded && artworkVisible
                     clip: true
                     width: strip.vertical ? foldedGrid.implicitWidth : (foldedGrid.implicitWidth + strip.iconSpacing) * progress
                     height: strip.vertical ? (foldedGrid.implicitHeight + strip.iconSpacing) * progress : foldedGrid.implicitHeight
+
+                    Connections {
+                        target: strip
+                        function onInlineExpandedChanged() {
+                            inlineReveal.artworkVisible = strip.inlineExpanded && foldedGrid.iconsReady;
+                        }
+                    }
+
+                    Timer {
+                        running: strip.inlineExpanded && !inlineReveal.artworkVisible
+                        interval: 300
+                        onTriggered: inlineReveal.artworkVisible = true
+                    }
 
                     Behavior on progress {
                         enabled: !SettingsData.reduceMotion
@@ -199,9 +214,16 @@ PluginComponent {
 
                     TrayIconGrid {
                         id: foldedGrid
+
+                        onIconsReadyChanged: {
+                            if (strip.inlineExpanded && iconsReady)
+                                inlineReveal.artworkVisible = true;
+                        }
+
                         x: strip.vertical || strip.arrowOnRight ? 0 : inlineReveal.width - width
                         y: strip.vertical ? inlineReveal.height - height : 0
-                        items: inlineReveal.visible ? root.foldedItems : []
+                        // Keep the artwork alive while the clip is closed.
+                        items: root.revealInPopup ? [] : root.foldedItems
                         options: strip.options
                         customIcons: strip.customIcons
                         iconTheme: root.iconTheme
@@ -209,6 +231,7 @@ PluginComponent {
                         cellWidth: arrow.width
                         cellHeight: arrow.height
                         imageSize: strip.imageSize
+                        iconScale: strip.iconScale
                         columns: strip.vertical ? 1 : Math.max(1, items.length)
                         spacing: strip.iconSpacing
                     }
@@ -232,6 +255,7 @@ PluginComponent {
                         cellWidth: arrow.width
                         cellHeight: arrow.height
                         imageSize: strip.imageSize
+                        iconScale: strip.iconScale
                         columns: strip.vertical ? 1 : Math.max(1, items.length)
                         spacing: strip.iconSpacing
                     }
@@ -241,6 +265,7 @@ PluginComponent {
             PopupWindow {
                 id: overflow
 
+                property bool artworkVisible: false
                 readonly property int padding: Theme.spacingS
                 readonly property int popupCell: Math.max(30, strip.cellSize)
                 readonly property int popupSpacing: strip.iconSpacing
@@ -263,9 +288,18 @@ PluginComponent {
                 implicitWidth: padding * 2 + popupColumns * popupCell + (popupColumns - 1) * popupSpacing
                 implicitHeight: Math.min((strip.Screen.height || 720) * 0.6, padding * 2 + rows * popupCell + (rows - 1) * popupSpacing)
 
+                onVisibleChanged: artworkVisible = visible && popupGrid.iconsReady
+
+                // Allow the first measurement once the popup has a window, with a bounded wait.
+                Timer {
+                    running: overflow.visible && !overflow.artworkVisible
+                    interval: 300
+                    onTriggered: overflow.artworkVisible = true
+                }
+
                 TrayPopupSurface {
                     anchors.fill: parent
-                    shown: overflow.visible
+                    shown: overflow.visible && overflow.artworkVisible
                     openingEdge: overflow.openingEdge
                     radius: Theme.cornerRadiusM
                     color: Theme.readableSurface
@@ -288,7 +322,12 @@ PluginComponent {
 
                         TrayIconGrid {
                             id: popupGrid
-                            items: overflow.visible ? root.foldedItems : []
+
+                            onIconsReadyChanged: {
+                                if (overflow.visible && iconsReady)
+                                    overflow.artworkVisible = true;
+                            }
+                            items: root.revealInPopup ? root.foldedItems : []
                             options: strip.options
                             customIcons: strip.customIcons
                             iconTheme: root.iconTheme
@@ -296,6 +335,7 @@ PluginComponent {
                             cellWidth: overflow.popupCell
                             cellHeight: overflow.popupCell
                             imageSize: strip.imageSize
+                            iconScale: strip.iconScale
                             columns: overflow.popupColumns
                             spacing: overflow.popupSpacing
                         }

@@ -15,9 +15,15 @@ Grid {
     required property string edge
     required property int cellWidth
     required property int cellHeight
+    required property real iconScale
     required property int imageSize
 
     readonly property color tintColor: options.colorMode === "custom" ? (options.iconColor || "#8AADF4") : Theme.primary
+
+    readonly property bool iconsReady: {
+        const icons = Array.from(children).filter(child => child instanceof TrayButton);
+        return icons.length === items.length && icons.every(icon => icon.artworkReady);
+    }
 
     TrayContextMenu {
         id: trayMenu
@@ -38,6 +44,7 @@ Grid {
             width: root.cellWidth
             height: root.cellHeight
             imageSize: root.imageSize
+            iconScale: root.iconScale
             normalizeIcon: root.options.normalizeIcons !== false
             customIcon: root.customIcons.get(modelData?.id) || ""
             iconTheme: root.iconTheme

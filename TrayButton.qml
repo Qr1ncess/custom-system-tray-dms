@@ -12,6 +12,7 @@ Item {
     required property TrayContextMenu contextMenu
     required property SystemTrayItem trayItem
     required property string edge
+    required property real iconScale
     required property int imageSize
     required property bool normalizeIcon
     required property string iconTheme
@@ -51,7 +52,7 @@ Item {
         if (!(iconTheme && (iconName || appNames.length)) && !(iconName && appIconDirectory))
             return "";
         const flags = preferMonochrome && trayItem?.status !== Status.NeedsAttention ? ["--prefer-monochrome"] : [];
-        return JSON.stringify(flags.concat(["--", iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(Screen.devicePixelRatio))), appIconDirectory], appNames));
+        return JSON.stringify(flags.concat(["--", iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(iconScale))), appIconDirectory], appNames));
     }
     readonly property string nativeIcon: {
         if (appIconDirectory)
@@ -63,10 +64,13 @@ Item {
         return icon.startsWith("/") ? "file://" + icon : icon;
     }
 
-    readonly property int pixelSize: Math.ceil(imageSize * Screen.devicePixelRatio)
+    readonly property int pixelSize: Math.ceil(imageSize * iconScale)
     readonly property string defaultIcon: themeIcon && themeIcon !== failedThemeIcon ? themeIcon : nativeIcon
     readonly property string displayedIcon: customIcon && customIcon !== failedCustomIcon ? customIcon : defaultIcon
 
+    readonly property bool artworkReady: !lookupPending && (!displayedIcon || artwork.status === Image.Error || (artwork.status === Image.Ready && (!normalizeIcon || trimLoader.item?.ready === true)))
+
+    property bool lookupPending: false
     property string themeIcon: ""
     property string failedThemeIcon: ""
     property string failedCustomIcon: ""
@@ -79,6 +83,7 @@ Item {
     }
 
     onLookupKeyChanged: {
+        lookupPending = lookupKey !== "";
         themeIcon = "";
         failedThemeIcon = "";
         lookupDelay.restart();
@@ -93,8 +98,11 @@ Item {
                 return;
             const helper = Paths.strip(Qt.resolvedUrl("icon_theme.py"));
             Proc.runCommand(null, ["python3", helper, "lookup"].concat(JSON.parse(request)), (output, code) => {
-                if (request === root.lookupKey && code === 0)
+                if (request !== root.lookupKey)
+                    return;
+                if (code === 0)
                     root.themeIcon = output.trim();
+                root.lookupPending = false;
             }, 0, 5000, root);
         }
     }
@@ -171,7 +179,7 @@ Item {
 
         Loader {
             id: trimLoader
-            active: root.normalizeIcon && artwork.status === Image.Ready
+            active: root.normalizeIcon && !!root.displayedIcon
             sourceComponent: IconBounds {
                 iconSource: artwork.source
             }
