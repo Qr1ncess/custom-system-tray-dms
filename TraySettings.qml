@@ -48,7 +48,26 @@ PluginSettings {
     SliderSetting {
         settingKey: "iconSize"
         label: I18n.trFor("customSystemTray", "Icon size")
-        description: I18n.trFor("customSystemTray", "0 follows the bar size. Larger icons are limited by bar thickness.")
+        description: I18n.trFor("customSystemTray", "0 follows the bar size. Icons fit inside the available space.")
+        minimum: 0
+        maximum: 48
+        defaultValue: 0
+        unit: "px"
+    }
+
+    ToggleSetting {
+        id: squareCells
+        settingKey: "squareCells"
+        label: I18n.trFor("customSystemTray", "Square cells")
+        description: I18n.trFor("customSystemTray", "Center all icons in equal square cells while keeping their proportions.")
+        defaultValue: true
+    }
+
+    SliderSetting {
+        visible: squareCells.value
+        settingKey: "squareSize"
+        label: I18n.trFor("customSystemTray", "Square size")
+        description: I18n.trFor("customSystemTray", "0 sizes the cells automatically from the icon size.")
         minimum: 0
         maximum: 48
         defaultValue: 0
@@ -58,10 +77,35 @@ PluginSettings {
     SliderSetting {
         settingKey: "iconSpacing"
         label: I18n.trFor("customSystemTray", "Spacing")
+        description: I18n.trFor("customSystemTray", "Space between icons.")
         minimum: 0
         maximum: 20
         defaultValue: 4
         unit: "px"
+    }
+
+    SliderSetting {
+        settingKey: "horizontalPadding"
+        label: I18n.trFor("customSystemTray", "Left and right padding")
+        description: I18n.trFor("customSystemTray", "Space at each horizontal edge of the tray.")
+        minimum: 0
+        maximum: 24
+        defaultValue: 0
+        unit: "px"
+    }
+
+    SliderSetting {
+        settingKey: "verticalPadding"
+        label: I18n.trFor("customSystemTray", "Top and bottom padding")
+        description: I18n.trFor("customSystemTray", "Space at each vertical edge of the tray.")
+        minimum: 0
+        maximum: 24
+        defaultValue: 0
+        unit: "px"
+    }
+
+    AppIconSettings {
+        settings: root
     }
 
     SliderSetting {

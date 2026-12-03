@@ -2,7 +2,7 @@
     "id": "customSystemTray",
     "name": "Custom System Tray",
     "description": "A StatusNotifier tray with its own icon theme and appearance settings.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "author": "Custom System Tray contributors",
     "icon": "widgets",
     "type": "widget",

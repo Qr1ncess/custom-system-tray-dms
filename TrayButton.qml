@@ -13,6 +13,7 @@ Item {
     required property string edge
     required property int imageSize
     required property string iconTheme
+    required property string customIcon
     required property real iconOpacity
     required property real saturation
     required property bool tintEnabled
@@ -44,10 +45,15 @@ Item {
     }
 
     readonly property int pixelSize: Math.ceil(imageSize * Screen.devicePixelRatio)
+    readonly property string defaultIcon: themeIcon && themeIcon !== failedThemeIcon ? themeIcon : nativeIcon
+    readonly property string displayedIcon: customIcon && customIcon !== failedCustomIcon ? customIcon : defaultIcon
 
     property string themeIcon: ""
     property string failedThemeIcon: ""
+    property string failedCustomIcon: ""
     property bool tooltipVisible: false
+
+    onCustomIconChanged: failedCustomIcon = ""
 
     onLookupKeyChanged: {
         themeIcon = "";
@@ -121,10 +127,14 @@ Item {
             retainWhileLoading: true
             fillMode: Image.PreserveAspectFit
             sourceSize: Qt.size(root.pixelSize, root.pixelSize)
-            source: root.themeIcon && root.themeIcon !== root.failedThemeIcon ? root.themeIcon : root.nativeIcon
+            source: root.displayedIcon
             visible: status === Image.Ready || (status === Image.Loading && implicitWidth > 0)
             onStatusChanged: {
-                if (status === Image.Error && String(source) === root.themeIcon)
+                if (status !== Image.Error)
+                    return;
+                if (root.customIcon && String(source) === String(Qt.resolvedUrl(root.customIcon)))
+                    root.failedCustomIcon = root.customIcon;
+                else if (root.themeIcon && String(source) === String(Qt.resolvedUrl(root.themeIcon)))
                     root.failedThemeIcon = root.themeIcon;
             }
             layer.enabled: root.saturation !== 0 || (root.tintEnabled && root.tintStrength > 0)

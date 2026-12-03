@@ -1,0 +1,185 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Services.SystemTray
+import qs.Common
+import qs.DCommon.Widgets
+import qs.Modals.FileBrowser
+import qs.Modules.Plugins
+
+Column {
+    id: root
+
+    required property PluginSettings settings
+
+    property var savedIcons: []
+    property string selectedId: ""
+    property var pendingIcon: null
+    property string failedAppId: ""
+
+    readonly property var applications: {
+        const titles = new Map();
+        for (const entry of savedIcons)
+            titles.set(entry.appId, entry.title || entry.appId);
+        for (const item of SystemTray.items.values) {
+            if (item.id && !TrayMenuManager.isEnvHidden(item.id))
+                titles.set(item.id, item.title || item.tooltipTitle || item.id);
+        }
+        return Array.from(titles, ([appId, title]) => ({
+                    appId,
+                    title
+                })).sort((first, second) => first.title.localeCompare(second.title) || first.appId.localeCompare(second.appId));
+    }
+    readonly property var currentApp: applications.find(entry => entry.appId === selectedId) ?? applications[0] ?? null
+    readonly property var currentIcon: savedIcons.find(entry => entry.appId === currentApp?.appId) ?? null
+
+    width: parent.width
+    spacing: Theme.spacingS
+
+    function loadValue() {
+        const values = settings.loadValue("appIcons", []);
+        savedIcons = Array.isArray(values) ? values.filter(entry => typeof entry?.appId === "string" && entry.appId && typeof entry.icon === "string" && entry.icon.startsWith("file:///")) : [];
+    }
+
+    function saveIcon(appId: string, entry: var) {
+        const updated = savedIcons.filter(icon => icon.appId !== appId);
+        if (entry)
+            updated.push(entry);
+        settings.saveValue("appIcons", updated);
+    }
+
+    function chooseIcon(app: var, path: string) {
+        if (!app || !path.startsWith("/"))
+            return;
+        failedAppId = "";
+        const icon = "file://" + path.split("/").map(part => encodeURIComponent(part)).join("/");
+        pendingIcon = {
+            appId: app.appId,
+            title: app.title,
+            icon
+        };
+    }
+
+    Component.onCompleted: loadValue()
+
+    DDropdown {
+        width: parent.width
+        enabled: root.applications.length > 0
+        text: I18n.trFor("customSystemTray", "Custom app icons")
+        description: I18n.trFor("customSystemTray", "Choose an app and a local image to replace its tray icon.")
+        currentValue: root.currentApp?.appId ?? ""
+        options: root.applications.map(entry => entry.title)
+        optionValues: root.applications.map(entry => entry.appId)
+        onValueChanged: appId => root.selectedId = appId
+    }
+
+    StyledText {
+        width: parent.width
+        visible: !root.currentApp
+        color: Theme.surfaceVariantText
+        font.pixelSize: Theme.fontSizeSmall
+        text: I18n.trFor("customSystemTray", "Open an app with a tray icon to add it to the list.")
+        wrapMode: Text.WordWrap
+    }
+
+    Row {
+        width: parent.width
+        visible: !!root.currentIcon && preview.status === Image.Ready
+        spacing: Theme.spacingS
+
+        Image {
+            id: preview
+            width: 24
+            height: 24
+            source: root.currentIcon?.icon ?? ""
+            sourceSize: Qt.size(48, 48)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+        }
+
+        StyledText {
+            width: Math.max(0, parent.width - preview.width - parent.spacing)
+            anchors.verticalCenter: preview.verticalCenter
+            text: Paths.strip(preview.source).split("/").pop() || ""
+            textFormat: Text.PlainText
+            color: Theme.surfaceVariantText
+            font.pixelSize: Theme.fontSizeSmall
+            elide: Text.ElideMiddle
+        }
+    }
+
+    StyledText {
+        width: parent.width
+        visible: !!root.currentApp && (root.failedAppId === root.currentApp.appId || preview.status === Image.Error)
+        text: I18n.trFor("customSystemTray", "This image could not be loaded.")
+        color: Theme.error
+        font.pixelSize: Theme.fontSizeSmall
+        wrapMode: Text.WordWrap
+    }
+
+    Flow {
+        width: parent.width
+        visible: !!root.currentApp
+        spacing: Theme.spacingS
+
+        DButton {
+            text: I18n.trFor("customSystemTray", "Choose image")
+            iconName: "folder_open"
+            variant: "tonal"
+            enabled: !root.pendingIcon
+            onClicked: {
+                picker.active = true;
+                if (picker.item) {
+                    picker.item.application = root.currentApp;
+                    picker.item.open();
+                }
+            }
+        }
+
+        DButton {
+            text: I18n.trFor("customSystemTray", "Restore default icon")
+            variant: "text"
+            visible: !!root.currentIcon
+            enabled: !root.pendingIcon
+            onClicked: {
+                root.failedAppId = "";
+                root.saveIcon(root.currentApp.appId, null);
+            }
+        }
+    }
+
+    LazyLoader {
+        id: picker
+        active: false
+
+        FileBrowserModal {
+            property var application: null
+            browserTitle: I18n.trFor("customSystemTray", "Choose tray icon")
+            bucket: "tray-icons"
+            filters: ["*.svg", "*.png", "*.webp", "*.jpg", "*.jpeg", "*.ico", "*.xpm"]
+            onFileSelected: path => root.chooseIcon(application, path)
+        }
+    }
+
+    Image {
+        id: validator
+        visible: false
+        source: root.pendingIcon?.icon ?? ""
+        sourceSize: Qt.size(48, 48)
+        asynchronous: true
+        cache: false
+        onStatusChanged: {
+            const entry = root.pendingIcon;
+            if (!entry || String(source) !== String(Qt.resolvedUrl(entry.icon)))
+                return;
+            if (status === Image.Ready) {
+                root.pendingIcon = null;
+                root.saveIcon(entry.appId, entry);
+            } else if (status === Image.Error) {
+                root.pendingIcon = null;
+                root.failedAppId = entry.appId;
+            }
+        }
+    }
+}
