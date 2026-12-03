@@ -1,0 +1,21 @@
+{
+    "Icon theme": {"Icon theme": "Тема иконок"},
+    "Applies only to named icons in this tray.": {"Applies only to named icons in this tray.": "Применяется только к именованным иконкам в этом трее."},
+    "Follow DMS": {"Follow DMS": "Как в DMS"},
+    "Icon size": {"Icon size": "Размер иконок"},
+    "0 follows the bar size. Larger icons are limited by bar thickness.": {"0 follows the bar size. Larger icons are limited by bar thickness.": "0 использует размер по умолчанию. Размер ограничен толщиной панели."},
+    "Spacing": {"Spacing": "Интервал"},
+    "Opacity": {"Opacity": "Непрозрачность"},
+    "Saturation": {"Saturation": "Насыщенность"},
+    "Set to 0 for grayscale.": {"Set to 0 for grayscale.": "0 переводит иконки в оттенки серого."},
+    "Color mode": {"Color mode": "Режим цвета"},
+    "Original colors": {"Original colors": "Исходные цвета"},
+    "DMS accent": {"DMS accent": "Акцент DMS"},
+    "Custom color": {"Custom color": "Свой цвет"},
+    "Tint color": {"Tint color": "Цвет тонировки"},
+    "Tint intensity": {"Tint intensity": "Интенсивность тонировки"},
+    "Show passive items": {"Show passive items": "Показывать пассивные элементы"},
+    "Include apps that report a passive tray status.": {"Include apps that report a passive tray status.": "Показывать приложения, сообщающие трею о пассивном статусе."},
+    "Show tooltips": {"Show tooltips": "Показывать подсказки"},
+    "Mark items that need attention": {"Mark items that need attention": "Отмечать элементы, требующие внимания"}
+}

@@ -1,0 +1,184 @@
+"""Find freedesktop theme icons without changing the shell's global Qt theme."""
+
+import argparse
+import configparser
+import json
+import os
+from pathlib import Path
+import re
+
+
+IMAGE_TYPES = (".png", ".svg", ".xpm")
+NAME = re.compile(r"[A-Za-z0-9_.+-]+")
+
+
+def safe_name(name):
+    return NAME.fullmatch(name) and name not in {".", ".."}
+
+
+def icon_roots():
+    home = Path.home()
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
+    data_dirs = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    shares = [data_home, *(Path(directory) for directory in data_dirs if directory),
+              data_home / "flatpak/exports/share", Path("/var/lib/flatpak/exports/share")]
+    shares = list(dict.fromkeys(path for path in shares if path.is_absolute()))
+    bases = list(dict.fromkeys([home / ".icons", *(path / "icons" for path in shares)]))
+    return bases, [*bases, *(path / "pixmaps" for path in shares)]
+
+
+def read_index(directories):
+    for directory in directories:
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            with (directory / "index.theme").open(encoding="utf-8-sig") as index:
+                parser.read_file(index)
+            if "Icon Theme" in parser:
+                return parser
+        except (OSError, UnicodeError, configparser.Error):
+            continue
+    return None
+
+
+def installed_themes(bases):
+    themes = {}
+    for base in bases:
+        try:
+            directories = list(base.iterdir())
+        except OSError:
+            continue
+        for directory in directories:
+            if not safe_name(directory.name) or directory.name in themes:
+                continue
+            index = read_index([directory])
+            if index is not None:
+                themes[directory.name] = index["Icon Theme"]
+    return sorted(name for name, info in themes.items()
+                  if (info.get("Directories") or info.get("ScaledDirectories"))
+                  and info.get("Hidden", "").strip().lower() != "true")
+
+
+def entries(value):
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def directory_rank(section, size, scale):
+    try:
+        nominal = section.getint("Size", fallback=0)
+        factor = section.getint("Scale", fallback=1)
+        kind = section.get("Type", "Threshold")
+        if kind == "Fixed":
+            minimum = maximum = nominal
+        elif kind == "Scalable":
+            minimum = section.getint("MinSize", fallback=nominal)
+            maximum = section.getint("MaxSize", fallback=nominal)
+        else:
+            threshold = section.getint("Threshold", fallback=2)
+            minimum, maximum = nominal - threshold, nominal + threshold
+    except (TypeError, ValueError):
+        return None
+    if nominal < 1 or factor < 1 or minimum > maximum:
+        return None
+    if factor == scale and minimum <= size <= maximum:
+        return (0, 0)
+    pixels = size * scale
+    return (1, max(minimum * factor - pixels, pixels - maximum * factor, 0))
+
+
+def find_file(directories, name):
+    names = [name] if Path(name).suffix in IMAGE_TYPES else []
+    names.extend(name + extension for extension in IMAGE_TYPES)
+    for directory in directories:
+        for filename in names:
+            path = directory / filename
+            if path.is_file():
+                return path
+    return None
+
+
+def find_in_index(index, directories, name, size, scale):
+    info = index["Icon Theme"]
+    subdirs = dict.fromkeys(entries(info.get("Directories", "")) +
+                            entries(info.get("ScaledDirectories", "")))
+    ranked = []
+    for subdir in subdirs:
+        path = Path(subdir)
+        if path.is_absolute() or ".." in path.parts or subdir not in index:
+            continue
+        rank = directory_rank(index[subdir], size, scale)
+        if rank is not None:
+            ranked.append((rank, path))
+    ranked.sort(key=lambda entry: entry[0])
+    return find_file((directory / path for _, path in ranked for directory in directories), name)
+
+
+def find_themed_icon(theme, bases, name, size, scale):
+    visited = set()
+
+    def visit(current):
+        if not safe_name(current) or current in visited:
+            return None
+        visited.add(current)
+        directories = [base / current for base in bases]
+        index = read_index(directories)
+        if index is None:
+            return None
+        match = find_in_index(index, directories, name, size, scale)
+        if match:
+            return match
+        for parent in entries(index["Icon Theme"].get("Inherits", "")):
+            if parent == "hicolor":
+                continue
+            match = visit(parent)
+            if match:
+                return match
+        return None
+
+    return visit(theme) or visit("hicolor")
+
+
+def lookup(theme, name, size, scale, app_directory, bases, loose):
+    if not safe_name(name) or size < 1 or scale < 1:
+        return None
+    if theme:
+        match = find_themed_icon(theme, bases, name, size, scale)
+        if match:
+            return match
+    if app_directory and Path(app_directory).is_absolute():
+        directory = Path(app_directory)
+        match = find_file([directory], name)
+        if match:
+            return match
+        index = read_index([directory])
+        if index is not None:
+            match = find_in_index(index, [directory], name, size, scale)
+            if match:
+                return match
+        match = find_themed_icon("hicolor", [directory], name, size, scale)
+        if match:
+            return match
+    return find_file(loose, name) if theme else None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list")
+    find = commands.add_parser("lookup")
+    find.add_argument("theme")
+    find.add_argument("name")
+    find.add_argument("size", type=int)
+    find.add_argument("scale", type=int)
+    find.add_argument("app_directory")
+    args = parser.parse_args()
+    bases, loose = icon_roots()
+    if args.command == "list":
+        print(json.dumps(installed_themes(bases)))
+    else:
+        path = lookup(args.theme, args.name, args.size, args.scale, args.app_directory, bases, loose)
+        if path:
+            print(path.as_uri())
+
+
+if __name__ == "__main__":
+    main()

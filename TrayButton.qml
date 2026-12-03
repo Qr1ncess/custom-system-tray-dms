@@ -1,0 +1,235 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Services.SystemTray
+import qs.Common
+
+Item {
+    id: root
+
+    required property SystemTrayItem trayItem
+    required property string edge
+    required property int imageSize
+    required property string iconTheme
+    required property real iconOpacity
+    required property real saturation
+    required property bool tintEnabled
+    required property color tintColor
+    required property real tintStrength
+    required property bool showTooltip
+    required property bool showAttention
+
+    readonly property string title: trayItem?.tooltipTitle || trayItem?.title || trayItem?.id || "?"
+    readonly property string icon: trayItem?.icon || ""
+    readonly property var iconRequest: icon.match(/^image:\/\/icon\/([\w.+-]+)(?:\?|$)/)
+    readonly property string iconName: iconRequest ? iconRequest[1] : ""
+    readonly property string appIconDirectory: TrayMenuManager.iconRequest(icon)?.dir ?? ""
+    readonly property int popupEdge: ({
+            top: Edges.Bottom,
+            bottom: Edges.Top,
+            left: Edges.Right,
+            right: Edges.Left
+        })[edge] ?? Edges.Bottom
+    readonly property string lookupKey: iconName && (iconTheme || appIconDirectory) ? JSON.stringify([iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(Screen.devicePixelRatio))), appIconDirectory]) : ""
+    readonly property string nativeIcon: {
+        if (appIconDirectory)
+            return icon;
+        if (iconName)
+            return Paths.themedIconPath(iconName);
+        if (icon.startsWith("image://icon//"))
+            return "file://" + icon.slice("image://icon/".length);
+        return icon.startsWith("/") ? "file://" + icon : icon;
+    }
+
+    readonly property int pixelSize: Math.ceil(imageSize * Screen.devicePixelRatio)
+
+    property string themeIcon: ""
+    property string failedThemeIcon: ""
+    property bool tooltipVisible: false
+
+    onLookupKeyChanged: {
+        themeIcon = "";
+        failedThemeIcon = "";
+        lookupDelay.restart();
+    }
+
+    Timer {
+        id: lookupDelay
+        interval: 80
+        onTriggered: {
+            const request = root.lookupKey;
+            if (!request)
+                return;
+            const helper = Paths.strip(Qt.resolvedUrl("icon_theme.py"));
+            Proc.runCommand(null, ["python3", helper, "lookup", "--"].concat(JSON.parse(request)), (output, code) => {
+                if (request === root.lookupKey && code === 0)
+                    root.themeIcon = output.trim();
+            }, 0, 5000, root);
+        }
+    }
+
+    function openMenu(x: real, y: real) {
+        if (trayItem.hasMenu) {
+            if (menuAnchor.visible)
+                menuAnchor.close();
+            else
+                menuAnchor.open();
+        } else if (trayItem.id) {
+            const pos = mapToGlobal(x, y);
+            TrayMenuManager.callContextMenuFallback(trayItem.id, Math.round(pos.x), Math.round(pos.y));
+        }
+    }
+
+    function activate(x: real, y: real) {
+        if (trayItem.onlyMenu)
+            openMenu(x, y);
+        else
+            trayItem.activate();
+    }
+
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: root.title
+    Accessible.onPressAction: root.activate(width / 2, height / 2)
+
+    Keys.onReturnPressed: root.activate(width / 2, height / 2)
+    Keys.onEnterPressed: root.activate(width / 2, height / 2)
+    Keys.onSpacePressed: root.activate(width / 2, height / 2)
+    Keys.onMenuPressed: root.openMenu(width / 2, height / 2)
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.cornerRadiusXS
+        color: Theme.surfaceText
+        opacity: mouse.pressed ? 0.16 : 0.08
+        visible: mouse.containsMouse || root.activeFocus
+    }
+
+    Item {
+        id: iconBox
+        anchors.centerIn: parent
+        width: root.imageSize
+        height: root.imageSize
+        opacity: root.iconOpacity
+
+        Image {
+            id: artwork
+            anchors.fill: parent
+            asynchronous: true
+            retainWhileLoading: true
+            fillMode: Image.PreserveAspectFit
+            sourceSize: Qt.size(root.pixelSize, root.pixelSize)
+            source: root.themeIcon && root.themeIcon !== root.failedThemeIcon ? root.themeIcon : root.nativeIcon
+            visible: status === Image.Ready || (status === Image.Loading && implicitWidth > 0)
+            onStatusChanged: {
+                if (status === Image.Error && String(source) === root.themeIcon)
+                    root.failedThemeIcon = root.themeIcon;
+            }
+            layer.enabled: root.saturation !== 0 || (root.tintEnabled && root.tintStrength > 0)
+            layer.effect: MultiEffect {
+                saturation: root.saturation
+                colorization: root.tintEnabled ? root.tintStrength : 0
+                colorizationColor: root.tintColor
+            }
+        }
+
+        Text {
+            anchors.centerIn: parent
+            visible: !artwork.visible
+            text: root.title.charAt(0).toUpperCase()
+            textFormat: Text.PlainText
+            color: root.tintEnabled ? root.tintColor : Theme.surfaceText
+            font.pixelSize: Math.max(1, root.imageSize * 0.7)
+            font.weight: Font.DemiBold
+        }
+
+        Rectangle {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: Math.max(3, Math.round(root.imageSize / 4))
+            height: width
+            radius: width / 2
+            color: Theme.error
+            visible: root.showAttention && root.trayItem?.status === Status.NeedsAttention
+        }
+    }
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+
+        onPressed: root.tooltipVisible = false
+        onClicked: event => {
+            if (event.button === Qt.RightButton)
+                root.openMenu(event.x, event.y);
+            else if (event.button === Qt.MiddleButton)
+                root.trayItem.secondaryActivate();
+            else
+                root.activate(event.x, event.y);
+        }
+
+        onWheel: event => {
+            const delta = event.angleDelta;
+            const horizontal = Math.abs(delta.x) > Math.abs(delta.y);
+            if (delta.x === 0 && delta.y === 0) {
+                event.accepted = false;
+                return;
+            }
+            root.trayItem.scroll(horizontal ? delta.x : delta.y, horizontal);
+        }
+
+        onExited: root.tooltipVisible = false
+    }
+
+    QsMenuAnchor {
+        id: menuAnchor
+        menu: root.trayItem?.menu ?? null
+        anchor.item: root
+        anchor.edges: root.popupEdge
+        anchor.gravity: root.popupEdge
+        onVisibleChanged: if (visible)
+            root.tooltipVisible = false
+    }
+
+    Timer {
+        running: root.showTooltip && mouse.containsMouse && !mouse.pressed && !menuAnchor.visible
+        interval: 650
+        onTriggered: root.tooltipVisible = true
+    }
+
+    Loader {
+        active: root.tooltipVisible && root.showTooltip && root.visible
+        sourceComponent: PopupWindow {
+            anchor.item: root
+            anchor.edges: root.popupEdge
+            anchor.gravity: root.popupEdge
+            implicitWidth: label.width + 16
+            implicitHeight: label.implicitHeight + 8
+            visible: true
+            color: "transparent"
+            mask: Region {}
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.cornerRadiusXS
+                color: Theme.tooltipSurface
+
+                Text {
+                    id: label
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, 340)
+                    elide: Text.ElideRight
+                    text: root.title.replace(/\s+/g, " ")
+                    textFormat: Text.PlainText
+                    color: Theme.tooltipText
+                    font.pixelSize: Theme.fontSizeSmall
+                }
+            }
+        }
+    }
+}
