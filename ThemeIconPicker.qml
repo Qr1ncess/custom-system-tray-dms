@@ -1,10 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Widgets
 
-Column {
+DFloatingWindow {
     id: root
 
     required property var themes
@@ -20,7 +22,18 @@ Column {
     signal selected(string url)
     signal cancelled
 
-    spacing: Theme.spacingS
+    title: I18n.trFor("customSystemTray", "Choose an icon for %1").arg(applicationTitle)
+    implicitWidth: Math.min(560, screen?.width || 560)
+    implicitHeight: heightWithin(540, 32)
+    minimumSize: Qt.size(Math.min(320, screen?.width || 320), heightWithin(280, 32))
+    visible: true
+
+    onClosed: cancelled()
+
+    FloatingWindowControls {
+        id: windowControls
+        targetWindow: root
+    }
 
     function scheduleSearch() {
         if (!theme)
@@ -33,7 +46,10 @@ Column {
 
     onThemeChanged: scheduleSearch()
     onQueryChanged: scheduleSearch()
-    Component.onCompleted: scheduleSearch()
+    Component.onCompleted: {
+        scheduleSearch();
+        Qt.callLater(() => search.forceActiveFocus());
+    }
 
     Timer {
         id: searchDelay
@@ -53,83 +69,90 @@ Column {
         }
     }
 
-    StyledText {
-        width: parent.width
-        text: I18n.trFor("customSystemTray", "Choose an icon for %1").arg(root.applicationTitle)
-        textFormat: Text.PlainText
-        font.pixelSize: Theme.fontSizeMedium
-        font.weight: Theme.fontWeightMedium
-        elide: Text.ElideRight
-    }
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: Theme.spacingS
+        focus: true
+        Keys.onEscapePressed: root.cancelled()
 
-    DDropdown {
-        width: parent.width
-        text: I18n.trFor("customSystemTray", "Icon set")
-        currentValue: root.theme
-        options: root.themes
-        onValueChanged: value => root.selectedTheme = value
-    }
+        DWindowHeader {
+            Layout.fillWidth: true
+            controls: windowControls
+            title: root.title
+            onCloseRequested: root.cancelled()
+        }
 
-    DTextField {
-        id: search
-        width: parent.width
-        leftIconName: "search"
-        placeholderText: I18n.trFor("customSystemTray", "Search icons by name")
-        showClearButton: true
-    }
+        DDropdown {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacingL
+            Layout.rightMargin: Theme.spacingL
+            text: I18n.trFor("customSystemTray", "Icon set")
+            currentValue: root.theme
+            options: root.themes
+            onValueChanged: value => root.selectedTheme = value
+        }
 
-    StyledText {
-        width: parent.width
-        visible: root.busy || root.results.length === 0
-        text: root.busy ? I18n.trFor("customSystemTray", "Loading icons…") : root.failed ? I18n.trFor("customSystemTray", "Could not read the icon set.") : I18n.trFor("customSystemTray", "No matching icons.")
-        color: Theme.surfaceVariantText
-        font.pixelSize: Theme.fontSizeSmall
-        wrapMode: Text.WordWrap
-    }
+        DTextField {
+            id: search
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacingL
+            Layout.rightMargin: Theme.spacingL
+            leftIconName: "search"
+            placeholderText: I18n.trFor("customSystemTray", "Search icons by name")
+            showClearButton: true
+        }
 
-    ListView {
-        id: iconList
-        width: parent.width
-        height: Math.min(222, contentHeight)
-        visible: root.results.length > 0
-        clip: true
-        model: root.results
+        StyledText {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacingL
+            Layout.rightMargin: Theme.spacingL
+            visible: root.busy || root.results.length === 0
+            text: root.busy ? I18n.trFor("customSystemTray", "Loading icons…") : root.failed ? I18n.trFor("customSystemTray", "Could not read the icon set.") : I18n.trFor("customSystemTray", "No matching icons.")
+            color: Theme.surfaceVariantText
+            font.pixelSize: Theme.fontSizeSmall
+            wrapMode: Text.WordWrap
+        }
 
-        delegate: Item {
-            id: result
-            required property var modelData
-            width: iconList.width
-            height: 37
+        ListView {
+            id: iconList
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacingL
+            Layout.rightMargin: Theme.spacingL
+            Layout.fillHeight: true
+            Layout.bottomMargin: Theme.spacingL
+            clip: true
+            model: root.results
 
-            Image {
-                id: preview
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 24
-                height: 24
-                fillMode: Image.PreserveAspectFit
-                sourceSize: Qt.size(48, 48)
-                asynchronous: true
-                source: result.modelData.url
-            }
+            delegate: Item {
+                id: result
+                required property var modelData
+                width: iconList.width
+                height: 37
 
-            DButton {
-                anchors.left: preview.right
-                anchors.leftMargin: Theme.spacingS
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                maximumWidth: parent.width - preview.width - Theme.spacingS
-                text: result.modelData.name
-                variant: "text"
-                enabled: preview.status !== Image.Error
-                onClicked: root.selected(result.modelData.url)
+                Image {
+                    id: preview
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 24
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize: Qt.size(48, 48)
+                    asynchronous: true
+                    source: result.modelData.url
+                }
+
+                DButton {
+                    anchors.left: preview.right
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    maximumWidth: parent.width - preview.width - Theme.spacingS
+                    text: result.modelData.name
+                    variant: "text"
+                    enabled: preview.status !== Image.Error
+                    onClicked: root.selected(result.modelData.url)
+                }
             }
         }
-    }
-
-    DButton {
-        text: I18n.trFor("customSystemTray", "Close icon picker")
-        variant: "text"
-        onClicked: root.cancelled()
     }
 }

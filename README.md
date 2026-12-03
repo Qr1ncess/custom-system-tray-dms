@@ -34,7 +34,7 @@ Open **DMS Settings → Plugins → Custom System Tray**. Here's where to find t
 - **Icons** — Use the DMS icon theme or pick an installed theme like Papirus, Tela, or Breeze. Turn on **Prefer monochrome** to use a theme's monochrome icons where available. **Normalize visible icon size** helps icons with extra blank space look closer in size.
 - **Layout** — Pick square cells or let them fit the bar. Set the icon size, spacing, and padding yourself or switch to **Automatic**. Your manual values are saved for when you switch back.
 - **Color and opacity** — Keep the original colors, use the DMS accent, or pick a tint. You can also adjust saturation and opacity.
-- **App overrides** — Pick an app, then browse the installed themes or choose an image file. **Restore default icon** goes back to automatic matching. If the theme has no match, the tray uses the icon the app provides.
+- **App overrides** — Pick an app and click **Choose from themes** to browse icons in a separate window, or choose an image file. **Restore default icon** goes back to automatic matching. If the theme has no match, the tray uses the icon the app provides.
 - **Tray behavior** — Turn tooltips, passive items, and attention markers on or off. The context menu follows DMS by default. Pick **Light** or **Dark** here if you want to set it yourself.
 
 Left-click an icon to activate the app, or right-click for its menu. Some apps open their menu with a left click. Apps can also respond to middle-click and scrolling. With the keyboard, use Tab to move between icons, Enter or Space to activate one, and the Menu key to open its menu.

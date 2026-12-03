@@ -135,7 +135,7 @@ Column {
             text: I18n.trFor("customSystemTray", "Choose from themes")
             iconName: "image_search"
             variant: "tonal"
-            enabled: !root.pendingIcon && root.themes.length > 0
+            enabled: !root.pendingIcon && !root.pickerApp && picker.item?.visible !== true && root.themes.length > 0
             onClicked: root.pickerApp = root.currentApp
         }
 
@@ -143,7 +143,7 @@ Column {
             text: I18n.trFor("customSystemTray", "Choose image")
             iconName: "folder_open"
             variant: "tonal"
-            enabled: !root.pendingIcon
+            enabled: !root.pendingIcon && !root.pickerApp
             onClicked: {
                 picker.active = true;
                 if (picker.item) {
@@ -165,10 +165,11 @@ Column {
         }
     }
 
-    Loader {
-        width: parent.width
+    LazyLoader {
         active: !!root.pickerApp
-        sourceComponent: ThemeIconPicker {
+
+        ThemeIconPicker {
+            parentWindow: root.QsWindow.window
             themes: root.themes
             preferredTheme: root.settings.loadValue("iconTheme", "")
             applicationTitle: root.pickerApp?.title || ""

@@ -35,7 +35,6 @@
     "Loading icons…": {"Loading icons…": "Загрузка иконок…"},
     "Could not read the icon set.": {"Could not read the icon set.": "Не удалось прочитать набор иконок."},
     "No matching icons.": {"No matching icons.": "Подходящих иконок нет."},
-    "Close icon picker": {"Close icon picker": "Закрыть выбор иконок"},
     "Choose an app and an icon from a theme or a local file.": {"Choose an app and an icon from a theme or a local file.": "Выберите приложение и иконку из темы или локального файла."},
     "Icons": {"Icons": "Иконки"},
     "Icon variants": {"Icon variants": "Варианты иконок"},
