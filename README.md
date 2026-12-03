@@ -1,52 +1,48 @@
 # Custom System Tray for DMS
 
-A replacement for the **System Tray** widget in Dux Modular Shell on Hyprland. It displays StatusNotifierItem apps on both horizontal and vertical bars.
+Want your tray icons to fit the rest of your bar? **Custom System Tray** replaces the built-in **System Tray** in Dux Modular Shell on Hyprland. It works on both horizontal and vertical bars.
 
-## Features
+## Install it
 
-- **Icon themes.** Follow the DMS theme or choose an installed pack such as Papirus, Tela, or Breeze. The tray respects theme inheritance and HiDPI icon sizes.
-- **Native monochrome variants.** Choose **Icons → Icon variants → Prefer monochrome** to look for artwork such as `-symbolic`, `-mono`, and `_tray_mono` in the selected theme and its parents. Apps use their usual icons when no variant is available.
-- **Layout and sizing.** Use square cells or fit the cells to the bar. Set icon size, spacing, and outer padding manually or let them follow the bar. Size normalization fits the visible artwork into a common area while preserving proportions.
-- **Color and opacity.** Keep original colors, use the DMS accent, or choose a custom tint. Adjust tint intensity, saturation, and opacity.
-- **Per-app overrides.** Under **App overrides**, select an app and browse installed themes with previews, or choose a local image. **Restore default icon** removes the override.
-- **Tray behavior.** Toggle tooltips, passive items, and attention markers. An empty tray hides automatically.
+You'll need **DMS 2.1.2 or newer** and **Python 3**. The plugin was tested with Quickshell 0.3.2.
 
-The tray looks up app icons in the selected theme even when the app sends a bitmap. It falls back to the app's tray icon when the theme has no match. Manual overrides take priority, and apps that need attention retain their status-specific icon when available.
+1. Run `./install.sh` from this folder. It links the plugin into DMS. On Arch, it also installs Python and Papirus if they're missing. On other distros, install Python with your package manager first. Papirus is an optional icon theme there.
+2. In **DMS Settings → Plugins**, scan for plugins and turn on **Custom System Tray**.
+3. In your bar settings, add **Custom System Tray** where you want it and remove the built-in **System Tray** so the icons only show up once.
 
-Left-click activates an app or opens its menu. Right-click opens the context menu, middle-click triggers the secondary action, and scrolling is forwarded to the app. Use Tab to move focus, then Enter, Space, or the Menu key to interact.
+<details>
+<summary>Install and enable it by hand</summary>
 
-## Installation
+Run these commands from the repository folder.
 
-Requires **DMS 2.1.2 or later** and `python3`. Tested with Quickshell 0.3.2. On Arch Linux, `./install.sh` installs missing `python` and `papirus-icon-theme` packages with Pacman and creates the plugin symlink. On other distributions, install Python and Papirus with your package manager. [Papirus for Arch Linux](https://archlinux.org/packages/extra/any/papirus-icon-theme/)
+```sh
+plugin_dir="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins"
+mkdir -p "$plugin_dir"
+ln -s "$PWD" "$plugin_dir/customSystemTray"
+dms ipc call plugin-scan scan
+dms ipc call plugins enable customSystemTray
+```
 
-1. From the repository root, run `./install.sh` or create the symlink yourself.
+The link points back to this folder, so keep it in place while the plugin is in use. If the link already exists, check where it points before replacing it. Then add the widget to your bar in DMS.
 
-   ```sh
-   plugin_dir="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins"
-   mkdir -p "$plugin_dir"
-   ln -s "$PWD" "$plugin_dir/customSystemTray"
-   ```
+</details>
 
-   Keep the repository at its current path while using the symlink. If `customSystemTray` already exists in the plugins directory, check where it points before replacing it.
+## Make it yours
 
-2. Open **DMS Settings → Plugins**, scan for plugins, and enable **Custom System Tray**. You can also use these commands.
+Open **DMS Settings → Plugins → Custom System Tray**. Here's where to find things.
 
-   ```sh
-   dms ipc call plugin-scan scan
-   dms ipc call plugins enable customSystemTray
-   ```
+- **Icons** — Use the DMS icon theme or pick an installed theme like Papirus, Tela, or Breeze. Turn on **Prefer monochrome** to use a theme's monochrome icons where available. **Normalize visible icon size** helps icons with extra blank space look closer in size.
+- **Layout** — Pick square cells or let them fit the bar. Set the icon size, spacing, and padding yourself or switch to **Automatic**. Your manual values are saved for when you switch back.
+- **Color and opacity** — Keep the original colors, use the DMS accent, or pick a tint. You can also adjust saturation and opacity.
+- **App overrides** — Pick an app, then browse the installed themes or choose an image file. **Restore default icon** goes back to automatic matching. If the theme has no match, the tray uses the icon the app provides.
+- **Tray behavior** — Turn tooltips, passive items, and attention markers on or off. The context menu follows DMS by default. Pick **Light** or **Dark** here if you want to set it yourself.
 
-3. In the bar settings, add **Custom System Tray** to the desired section and remove **System Tray** to avoid duplicate icons.
-4. Open the plugin's settings from **Plugins → Custom System Tray**, or run `dms ipc call settings openWith plugin:customSystemTray`.
+Left-click an icon to activate the app, or right-click for its menu. Some apps open their menu with a left click. Apps can also respond to middle-click and scrolling. With the keyboard, use Tab to move between icons, Enter or Space to activate one, and the Menu key to open its menu.
 
-## Configuration
+## Quick fixes
 
-Expand **Layout**, **Color and opacity**, **App overrides**, or **Tray behavior** to see the controls for that section.
+- Just installed an icon theme? Close and reopen the plugin settings to refresh the list.
+- Can't find the tray? It hides when there are no icons to show. Check whether DMS loaded it with `dms ipc call plugins status customSystemTray`.
+- Want to see which themes the plugin found? Run `python3 icon_theme.py list` from this folder.
 
-Switching icon size or spacing to **Automatic** keeps your manual values for later. Automatic square size follows the icon size. Cells and padding fit within the bar thickness. Square cells and size normalization are enabled by default.
-
-The plugin searches the user and system XDG icon directories, Flatpak export directories, and `~/.icons`. Reopen the plugin settings after installing another theme.
-
-Run `dms ipc call plugins status customSystemTray` to check the plugin status, or `python3 icon_theme.py list` from the repository root to list available themes.
-
-[DMS plugin documentation](https://duxlabs.dev/docs/dankmaterialshell/plugin-development/) · [freedesktop.org Icon Theme Specification](https://specifications.freedesktop.org/icon-theme/latest/)
+[DMS plugin docs](https://duxlabs.dev/docs/dankmaterialshell/plugin-development/)

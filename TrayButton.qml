@@ -9,6 +9,7 @@ import qs.Common
 Item {
     id: root
 
+    required property TrayContextMenu contextMenu
     required property SystemTrayItem trayItem
     required property string edge
     required property int imageSize
@@ -100,10 +101,8 @@ Item {
 
     function openMenu(x: real, y: real) {
         if (trayItem.hasMenu) {
-            if (menuAnchor.visible)
-                menuAnchor.close();
-            else
-                menuAnchor.open();
+            tooltipVisible = false;
+            contextMenu.toggle(root, trayItem.menu, popupEdge);
         } else if (trayItem.id) {
             const pos = mapToGlobal(x, y);
             TrayMenuManager.callContextMenuFallback(trayItem.id, Math.round(pos.x), Math.round(pos.y));
@@ -229,18 +228,8 @@ Item {
         onExited: root.tooltipVisible = false
     }
 
-    QsMenuAnchor {
-        id: menuAnchor
-        menu: root.trayItem?.menu ?? null
-        anchor.item: root
-        anchor.edges: root.popupEdge
-        anchor.gravity: root.popupEdge
-        onVisibleChanged: if (visible)
-            root.tooltipVisible = false
-    }
-
     Timer {
-        running: root.showTooltip && mouse.containsMouse && !mouse.pressed && !menuAnchor.visible
+        running: root.showTooltip && mouse.containsMouse && !mouse.pressed && !root.contextMenu.visible
         interval: 650
         onTriggered: root.tooltipVisible = true
     }

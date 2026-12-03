@@ -81,6 +81,11 @@ PluginComponent {
                 value: false
             }
 
+            TrayContextMenu {
+                id: stripMenu
+                themeMode: strip.options.menuTheme || "system"
+            }
+
             Grid {
                 id: grid
 
@@ -97,6 +102,7 @@ PluginComponent {
                     TrayButton {
                         required property SystemTrayItem modelData
 
+                        contextMenu: stripMenu
                         trayItem: modelData
                         edge: root.axis?.edge ?? (strip.vertical ? "left" : "top")
                         width: strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize

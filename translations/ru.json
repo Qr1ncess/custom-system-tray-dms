@@ -56,5 +56,11 @@
     "Spacing between icons": {"Spacing between icons": "Расстояние между иконками"},
     "Color and opacity": {"Color and opacity": "Цвет и непрозрачность"},
     "App overrides": {"App overrides": "Иконки отдельных приложений"},
-    "Tray behavior": {"Tray behavior": "Поведение трея"}
+    "Tray behavior": {"Tray behavior": "Поведение трея"},
+    "Back": {"Back": "Назад"},
+    "Loading menu…": {"Loading menu…": "Загрузка меню…"},
+    "Light": {"Light": "Светлая"},
+    "Dark": {"Dark": "Тёмная"},
+    "Context menu theme": {"Context menu theme": "Тема контекстного меню"},
+    "Follow the DMS palette or choose a light or dark menu.": {"Follow the DMS palette or choose a light or dark menu.": "Использовать палитру DMS или выбрать светлое или тёмное меню."}
 }

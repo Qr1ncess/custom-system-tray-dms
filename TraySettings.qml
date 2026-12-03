@@ -258,6 +258,15 @@ PluginSettings {
         collapsible: true
         expanded: false
 
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Context menu theme")
+            description: I18n.trFor("customSystemTray", "Follow the DMS palette or choose a light or dark menu.")
+            model: [I18n.trFor("customSystemTray", "Follow DMS"), I18n.trFor("customSystemTray", "Light"), I18n.trFor("customSystemTray", "Dark")]
+            values: ["system", "light", "dark"]
+            value: root.setting("menuTheme", "system")
+            onValueSelected: value => root.saveValue("menuTheme", value)
+        }
+
         SettingsToggleRow {
             text: I18n.trFor("customSystemTray", "Show passive items")
             description: I18n.trFor("customSystemTray", "Include apps that report a passive tray status.")
