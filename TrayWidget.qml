@@ -50,6 +50,7 @@ PluginComponent {
             property Item pillHost: null
             property bool inlineExpanded: false
             readonly property string edge: root.axis?.edge ?? (vertical ? "left" : "top")
+            readonly property bool arrowOnRight: !vertical && !root.revealInPopup && options.trayArrowSide === "right"
             readonly property bool hasFoldedItems: root.foldedItems.length > 0
             readonly property bool expanded: root.revealInPopup ? overflow.visible : inlineExpanded
 
@@ -97,8 +98,13 @@ PluginComponent {
                 return urls;
             }
 
-            implicitWidth: barRow.implicitWidth + 2 * horizontalPadding
-            implicitHeight: barRow.implicitHeight + 2 * verticalPadding
+            // Apply padding to the along-bar axis only when there are icons beside the arrow.
+            readonly property real paddingFactor: hasFoldedItems && !root.pinnedItems.length ? (root.revealInPopup ? 0 : inlineReveal.progress) : 1
+            readonly property int arrowWidth: vertical && !squareCells ? targetSize : cellSize
+            readonly property int arrowHeight: !vertical && !squareCells ? targetSize : cellSize
+
+            implicitWidth: barRow.implicitWidth + 2 * horizontalPadding * (vertical ? 1 : paddingFactor)
+            implicitHeight: barRow.implicitHeight + 2 * verticalPadding * (vertical ? paddingFactor : 1)
 
             function findPillHost() {
                 for (let host = parent; host; host = host.parent) {
@@ -120,18 +126,27 @@ PluginComponent {
                 value: false
             }
 
+            Binding {
+                target: strip.pillHost
+                property: "barConfig"
+                when: strip.pillHost !== null && strip.paddingFactor < 1
+                value: Object.assign({}, root.barConfig ?? {}, {
+                    widgetPadding: (root.barConfig?.widgetPadding ?? SettingsData.barWidgetPaddingDefault) * strip.paddingFactor
+                })
+            }
+
             Grid {
                 id: barRow
 
                 anchors.centerIn: parent
-                columns: strip.vertical ? 1 : 2
-                spacing: strip.iconSpacing
+                columns: strip.vertical ? 1 : 3
+                layoutDirection: strip.arrowOnRight ? Qt.RightToLeft : Qt.LeftToRight
 
                 AbstractButton {
                     id: arrow
 
-                    width: strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize
-                    height: !strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize
+                    width: strip.arrowWidth
+                    height: strip.arrowHeight
                     visible: strip.hasFoldedItems
                     hoverEnabled: true
                     focusPolicy: Qt.TabFocus
@@ -147,28 +162,79 @@ PluginComponent {
                             strip.inlineExpanded = !strip.inlineExpanded;
                     }
 
+                    background: Rectangle {
+                        radius: Theme.cornerRadiusS
+                        color: arrow.down ? Theme.withAlpha(Theme.widgetTextColor, Theme.stateLayerPressed) : arrow.hovered || arrow.visualFocus ? Theme.withAlpha(Theme.widgetTextColor, Theme.stateLayerHover) : "transparent"
+                        border.width: arrow.visualFocus ? Math.max(1, Theme.focusRingWidth) : 0
+                        border.color: Theme.focusRingColor
+                    }
+
                     contentItem: Item {
                         DIcon {
                             anchors.centerIn: parent
-                            name: root.revealInPopup || strip.vertical ? (strip.expanded ? "keyboard_arrow_up" : "keyboard_arrow_down") : (strip.expanded ? "chevron_left" : "chevron_right")
+                            name: root.revealInPopup || strip.vertical ? (strip.expanded ? "keyboard_arrow_up" : "keyboard_arrow_down") : (strip.expanded !== strip.arrowOnRight ? "chevron_left" : "chevron_right")
                             color: Theme.widgetTextColor
                             size: Math.max(1, Math.min(strip.imageSize, 20))
                         }
                     }
                 }
 
-                TrayIconGrid {
-                    visible: items.length > 0
-                    items: strip.inlineExpanded ? root.trayItems : root.pinnedItems
-                    options: strip.options
-                    customIcons: strip.customIcons
-                    iconTheme: root.iconTheme
-                    edge: strip.edge
-                    cellWidth: arrow.width
-                    cellHeight: arrow.height
-                    imageSize: strip.imageSize
-                    columns: strip.vertical ? 1 : Math.max(1, items.length)
-                    spacing: strip.iconSpacing
+                Item {
+                    id: inlineReveal
+
+                    property real progress: strip.inlineExpanded && !root.revealInPopup ? 1 : 0
+                    visible: progress > 0 && strip.hasFoldedItems && !root.revealInPopup
+                    enabled: strip.inlineExpanded
+                    clip: true
+                    width: strip.vertical ? foldedGrid.implicitWidth : (foldedGrid.implicitWidth + strip.iconSpacing) * progress
+                    height: strip.vertical ? (foldedGrid.implicitHeight + strip.iconSpacing) * progress : foldedGrid.implicitHeight
+
+                    Behavior on progress {
+                        enabled: !SettingsData.reduceMotion
+                        NumberAnimation {
+                            duration: 180
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    TrayIconGrid {
+                        id: foldedGrid
+                        x: strip.vertical || strip.arrowOnRight ? 0 : inlineReveal.width - width
+                        y: strip.vertical ? inlineReveal.height - height : 0
+                        items: inlineReveal.visible ? root.foldedItems : []
+                        options: strip.options
+                        customIcons: strip.customIcons
+                        iconTheme: root.iconTheme
+                        edge: strip.edge
+                        cellWidth: arrow.width
+                        cellHeight: arrow.height
+                        imageSize: strip.imageSize
+                        columns: strip.vertical ? 1 : Math.max(1, items.length)
+                        spacing: strip.iconSpacing
+                    }
+                }
+
+                Item {
+                    readonly property int gap: strip.hasFoldedItems ? strip.iconSpacing : 0
+                    visible: root.pinnedItems.length > 0
+                    width: pinnedGrid.implicitWidth + (strip.vertical ? 0 : gap)
+                    height: pinnedGrid.implicitHeight + (strip.vertical ? gap : 0)
+
+                    TrayIconGrid {
+                        id: pinnedGrid
+                        x: !strip.vertical && !strip.arrowOnRight ? parent.gap : 0
+                        y: strip.vertical ? parent.gap : 0
+                        items: root.pinnedItems
+                        options: strip.options
+                        customIcons: strip.customIcons
+                        iconTheme: root.iconTheme
+                        edge: strip.edge
+                        cellWidth: arrow.width
+                        cellHeight: arrow.height
+                        imageSize: strip.imageSize
+                        columns: strip.vertical ? 1 : Math.max(1, items.length)
+                        spacing: strip.iconSpacing
+                    }
                 }
             }
 
@@ -197,8 +263,10 @@ PluginComponent {
                 implicitWidth: padding * 2 + popupColumns * popupCell + (popupColumns - 1) * popupSpacing
                 implicitHeight: Math.min((strip.Screen.height || 720) * 0.6, padding * 2 + rows * popupCell + (rows - 1) * popupSpacing)
 
-                Rectangle {
+                TrayPopupSurface {
                     anchors.fill: parent
+                    shown: overflow.visible
+                    openingEdge: overflow.openingEdge
                     radius: Theme.cornerRadiusM
                     color: Theme.readableSurface
                     border.color: Theme.outlineVariant

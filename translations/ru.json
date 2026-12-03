@@ -74,5 +74,9 @@
     "Hidden apps are available from the tray arrow.": {"Hidden apps are available from the tray arrow.": "Скрытые приложения доступны через стрелку трея."},
     "Follow tray setting": {"Follow tray setting": "Как в настройках трея"},
     "Always show": {"Always show": "Всегда показывать"},
-    "Always hide": {"Always hide": "Всегда скрывать"}
+    "Always hide": {"Always hide": "Всегда скрывать"},
+    "Side arrow position": {"Side arrow position": "Сторона боковой стрелки"},
+    "Place the arrow at either end of a horizontal tray.": {"Place the arrow at either end of a horizontal tray.": "Выберите, с какой стороны горизонтального трея будет стрелка."},
+    "Left": {"Left": "Слева"},
+    "Right": {"Right": "Справа"}
 }

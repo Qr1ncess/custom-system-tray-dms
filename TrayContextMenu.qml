@@ -113,8 +113,10 @@ PopupWindow {
         font.pixelSize: Theme.fontSizeSmall
     }
 
-    Rectangle {
+    TrayPopupSurface {
         anchors.fill: parent
+        shown: root.visible
+        openingEdge: root.edge
         radius: Theme.cornerRadiusM
         color: root.menuSurface
         border.color: Theme.withAlpha(root.menuText, 0.16)

@@ -275,6 +275,16 @@ PluginSettings {
         }
 
         SettingsButtonGroupRow {
+            visible: root.setting("trayRevealMode", "inline") !== "popup"
+            text: I18n.trFor("customSystemTray", "Side arrow position")
+            description: I18n.trFor("customSystemTray", "Place the arrow at either end of a horizontal tray.")
+            model: [I18n.trFor("customSystemTray", "Left"), I18n.trFor("customSystemTray", "Right")]
+            values: ["left", "right"]
+            value: root.setting("trayArrowSide", "left")
+            onValueSelected: value => root.saveValue("trayArrowSide", value)
+        }
+
+        SettingsButtonGroupRow {
             text: I18n.trFor("customSystemTray", "Context menu theme")
             description: I18n.trFor("customSystemTray", "Follow the DMS palette or choose a light or dark menu.")
             model: [I18n.trFor("customSystemTray", "Follow DMS"), I18n.trFor("customSystemTray", "Light"), I18n.trFor("customSystemTray", "Dark")]
