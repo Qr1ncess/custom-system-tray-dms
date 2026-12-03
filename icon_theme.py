@@ -96,7 +96,7 @@ def find_file(directories, name):
     return None
 
 
-def ranked_directories(index, directories, size, scale):
+def ranked_directories(index, directories, size, scale, app_icons_only=False):
     info = index["Icon Theme"]
     subdirs = dict.fromkeys(entries(info.get("Directories", "")) +
                             entries(info.get("ScaledDirectories", "")))
@@ -105,7 +105,10 @@ def ranked_directories(index, directories, size, scale):
         path = Path(subdir)
         if path.is_absolute() or ".." in path.parts or subdir not in index:
             continue
-        rank = directory_rank(index[subdir], size, scale)
+        section = index[subdir]
+        if app_icons_only and section.get("Context") != "Applications" and path.name != "apps":
+            continue
+        rank = directory_rank(section, size, scale)
         if rank is not None:
             ranked.append((rank, path))
     ranked.sort(key=lambda entry: entry[0])
@@ -172,13 +175,49 @@ def catalog(theme, query, bases):
             for name in sorted(results, key=order)[:60]]
 
 
-def lookup(theme, name, size, scale, app_directory, bases, loose):
-    if not safe_name(name) or size < 1 or scale < 1:
+def find_application_alias(directories, names):
+    matches = {name.casefold(): {} for name in names}
+    for directory in directories:
+        try:
+            with os.scandir(directory) as icons:
+                for icon in icons:
+                    stem, suffix = os.path.splitext(icon.name)
+                    if suffix not in IMAGE_TYPES or not safe_name(stem):
+                        continue
+                    parts = stem.casefold().split(".")
+                    alias = parts[-1] if len(parts) >= 3 else stem.casefold()
+                    if alias in matches and icon.is_file():
+                        matches[alias].setdefault(stem.casefold(), Path(icon.path))
+        except OSError:
+            continue
+    for candidates in matches.values():
+        if len(candidates) == 1:
+            return next(iter(candidates.values()))
+    return None
+
+
+def lookup(theme, name, size, scale, app_directory, bases, loose, app_names=()):
+    if size < 1 or scale < 1:
         return None
+    names = list(dict.fromkeys(candidate for value in app_names if safe_name(value)
+                               for candidate in (value, value.lower())))
     if theme:
-        match = find_themed_icon(theme, bases, name, size, scale)
-        if match:
-            return match
+        for index, directories in theme_indexes(theme, bases):
+            if names:
+                app_dirs = tuple(ranked_directories(index, directories, size, scale, app_icons_only=True))
+                for candidate in names:
+                    match = find_file(app_dirs, candidate)
+                    if match:
+                        return match
+                match = find_application_alias(app_dirs, names)
+                if match:
+                    return match
+            if safe_name(name):
+                match = find_file(ranked_directories(index, directories, size, scale), name)
+                if match:
+                    return match
+    if not safe_name(name):
+        return None
     if app_directory and Path(app_directory).is_absolute():
         directory = Path(app_directory)
         match = find_file([directory], name)
@@ -208,6 +247,7 @@ def main():
     find.add_argument("size", type=int)
     find.add_argument("scale", type=int)
     find.add_argument("app_directory")
+    find.add_argument("app_names", nargs="*")
     args = parser.parse_args()
     bases, loose = icon_roots()
     if args.command == "list":
@@ -215,7 +255,7 @@ def main():
     elif args.command == "catalog":
         print(json.dumps(catalog(args.theme, args.query, bases)))
     else:
-        path = lookup(args.theme, args.name, args.size, args.scale, args.app_directory, bases, loose)
+        path = lookup(args.theme, args.name, args.size, args.scale, args.app_directory, bases, loose, args.app_names)
         if path:
             print(path.as_uri())
 

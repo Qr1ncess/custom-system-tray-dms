@@ -5,11 +5,13 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import qs.Common
 import qs.Modules.Plugins
+import qs.Services
 
 PluginComponent {
     id: root
 
     readonly property bool showPassive: pluginData.showPassive === true
+    readonly property string iconTheme: pluginData.iconTheme && pluginData.iconTheme !== "@dms" ? pluginData.iconTheme : (IconThemeService.managedTheme || Quickshell.env("QS_ICON_THEME") || "")
     readonly property var trayItems: SystemTray.items.values.filter(item => !TrayMenuManager.isEnvHidden(item.id) && (root.showPassive || item.status !== Status.Passive))
 
     function updateVisibility() {
@@ -102,7 +104,7 @@ PluginComponent {
                         imageSize: strip.imageSize
                         normalizeIcon: strip.options.normalizeIcons !== false
                         customIcon: strip.customIcons.get(modelData?.id) || ""
-                        iconTheme: strip.options.iconTheme === "@dms" ? "" : (strip.options.iconTheme || "")
+                        iconTheme: root.iconTheme
                         iconOpacity: (strip.options.iconOpacity ?? 100) / 100
                         saturation: (strip.options.saturation ?? 100) / 100 - 1
                         tintEnabled: (strip.options.colorMode || "original") !== "original"

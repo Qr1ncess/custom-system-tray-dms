@@ -22,7 +22,7 @@ PluginSettings {
         id: themeChooser
         settingKey: "iconTheme"
         label: I18n.trFor("customSystemTray", "Icon theme")
-        description: I18n.trFor("customSystemTray", "Applies only to named icons in this tray.")
+        description: I18n.trFor("customSystemTray", "Use this theme for app icons when a match is available.")
         defaultValue: "@dms"
         options: {
             const choices = [

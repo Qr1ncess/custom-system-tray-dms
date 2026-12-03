@@ -1,6 +1,6 @@
 {
     "Icon theme": {"Icon theme": "Тема иконок"},
-    "Applies only to named icons in this tray.": {"Applies only to named icons in this tray.": "Применяется только к именованным иконкам в этом трее."},
+    "Use this theme for app icons when a match is available.": {"Use this theme for app icons when a match is available.": "Используется для приложений, чьи иконки есть в выбранном наборе."},
     "Follow DMS": {"Follow DMS": "Как в DMS"},
     "Icon size": {"Icon size": "Размер иконок"},
     "Spacing": {"Spacing": "Интервал"},

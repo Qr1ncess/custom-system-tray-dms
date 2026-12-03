@@ -28,13 +28,24 @@ Item {
     readonly property var iconRequest: icon.match(/^image:\/\/icon\/([\w.+-]+)(?:\?|$)/)
     readonly property string iconName: iconRequest ? iconRequest[1] : ""
     readonly property string appIconDirectory: TrayMenuManager.iconRequest(icon)?.dir ?? ""
+    readonly property string appId: {
+        const id = (trayItem?.id || "").replace(/[-_]status[-_]icon[-_]\d+$/i, "");
+        return /^(chrome|chromium|electron|appindicator|statusnotifieritem)$/i.test(id) ? "" : iconSlug(id);
+    }
+    readonly property string appLabel: (trayItem?.title || trayItem?.tooltipTitle || "").replace(/\s+\(\d+\)$/, "")
+    readonly property var desktopEntry: {
+        if (!DesktopEntries.applications.values.length)
+            return null;
+        return (appId && DesktopEntries.heuristicLookup(appId.toLowerCase())) || (appLabel && DesktopEntries.heuristicLookup(appLabel)) || (appLabel && DesktopEntries.byId(iconSlug(appLabel).toLowerCase())) || null;
+    }
+    readonly property var appNames: trayItem?.status === Status.NeedsAttention ? [] : [desktopEntry?.icon || "", desktopEntry?.id || "", appId, iconSlug(appLabel)].filter(name => name)
     readonly property int popupEdge: ({
             top: Edges.Bottom,
             bottom: Edges.Top,
             left: Edges.Right,
             right: Edges.Left
         })[edge] ?? Edges.Bottom
-    readonly property string lookupKey: iconName && (iconTheme || appIconDirectory) ? JSON.stringify([iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(Screen.devicePixelRatio))), appIconDirectory]) : ""
+    readonly property string lookupKey: (iconTheme && (iconName || appNames.length)) || (iconName && appIconDirectory) ? JSON.stringify([iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(Screen.devicePixelRatio))), appIconDirectory].concat(appNames)) : ""
     readonly property string nativeIcon: {
         if (appIconDirectory)
             return icon;
@@ -55,6 +66,10 @@ Item {
     property bool tooltipVisible: false
 
     onCustomIconChanged: failedCustomIcon = ""
+
+    function iconSlug(value: string): string {
+        return value.trim().replace(/\.desktop$/i, "").replace(/[^\w.+-]+/g, "-").replace(/^-+|-+$/g, "");
+    }
 
     onLookupKeyChanged: {
         themeIcon = "";
