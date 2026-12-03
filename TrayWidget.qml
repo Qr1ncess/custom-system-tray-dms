@@ -1,9 +1,11 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Services.SystemTray
 import qs.Common
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
 import qs.Services
 
@@ -13,6 +15,21 @@ PluginComponent {
     readonly property bool showPassive: pluginData.showPassive === true
     readonly property string iconTheme: pluginData.iconTheme && pluginData.iconTheme !== "@dms" ? pluginData.iconTheme : (IconThemeService.managedTheme || Quickshell.env("QS_ICON_THEME") || "")
     readonly property var trayItems: SystemTray.items.values.filter(item => !TrayMenuManager.isEnvHidden(item.id) && (root.showPassive || item.status !== Status.Passive))
+
+    readonly property bool collapseByDefault: pluginData.collapseTray === true
+    readonly property bool revealInPopup: pluginData.trayRevealMode === "popup"
+    readonly property var appVisibility: {
+        const modes = new Map();
+        for (const rule of Array.isArray(pluginData.appVisibility) ? pluginData.appVisibility : [])
+            modes.set(rule?.appId, rule?.mode);
+        return modes;
+    }
+
+    readonly property var pinnedItems: trayItems.filter(item => {
+        const mode = appVisibility.get(item.id);
+        return mode === "show" || (!collapseByDefault && mode !== "hide");
+    })
+    readonly property var foldedItems: trayItems.filter(item => !pinnedItems.includes(item))
 
     function updateVisibility() {
         setVisibilityOverride(trayItems.length > 0);
@@ -31,6 +48,29 @@ PluginComponent {
             id: strip
 
             property Item pillHost: null
+            property bool inlineExpanded: false
+            readonly property string edge: root.axis?.edge ?? (vertical ? "left" : "top")
+            readonly property bool hasFoldedItems: root.foldedItems.length > 0
+            readonly property bool expanded: root.revealInPopup ? overflow.visible : inlineExpanded
+
+            onHasFoldedItemsChanged: {
+                if (!hasFoldedItems) {
+                    overflow.visible = false;
+                    inlineExpanded = false;
+                }
+            }
+
+            Connections {
+                target: root
+                function onRevealInPopupChanged() {
+                    overflow.visible = false;
+                    strip.inlineExpanded = false;
+                }
+                function onCollapseByDefaultChanged() {
+                    overflow.visible = false;
+                    strip.inlineExpanded = false;
+                }
+            }
 
             readonly property bool vertical: root.isVertical
             readonly property var options: root.pluginData
@@ -47,7 +87,6 @@ PluginComponent {
             readonly property int requestedIconSize: options.autoIconSize === true ? root.iconSize : (options.iconSize || root.iconSize)
             readonly property int cellSize: Math.max(1, Math.min(targetSize, (squareCells ? options.squareSize : 0) || (requestedIconSize + 4)))
             readonly property int imageSize: Math.max(1, Math.min(cellSize, requestedIconSize))
-            readonly property color tintColor: options.colorMode === "custom" ? (options.iconColor || "#8AADF4") : Theme.primary
             readonly property var customIcons: {
                 const overrides = Array.isArray(options.appIcons) ? options.appIcons : [];
                 const urls = new Map();
@@ -58,8 +97,8 @@ PluginComponent {
                 return urls;
             }
 
-            implicitWidth: grid.implicitWidth + 2 * horizontalPadding
-            implicitHeight: grid.implicitHeight + 2 * verticalPadding
+            implicitWidth: barRow.implicitWidth + 2 * horizontalPadding
+            implicitHeight: barRow.implicitHeight + 2 * verticalPadding
 
             function findPillHost() {
                 for (let host = parent; host; host = host.parent) {
@@ -81,44 +120,117 @@ PluginComponent {
                 value: false
             }
 
-            TrayContextMenu {
-                id: stripMenu
-                themeMode: strip.options.menuTheme || "system"
-            }
-
             Grid {
-                id: grid
+                id: barRow
 
                 anchors.centerIn: parent
-                columns: strip.vertical ? 1 : Math.max(1, repeater.count)
+                columns: strip.vertical ? 1 : 2
                 spacing: strip.iconSpacing
 
-                Repeater {
-                    id: repeater
-                    model: ScriptModel {
-                        values: root.trayItems
+                AbstractButton {
+                    id: arrow
+
+                    width: strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize
+                    height: !strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize
+                    visible: strip.hasFoldedItems
+                    hoverEnabled: true
+                    focusPolicy: Qt.TabFocus
+                    text: strip.expanded ? I18n.trFor("customSystemTray", "Collapse tray") : I18n.trFor("customSystemTray", "Expand tray")
+                    Accessible.name: text
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+
+                    onClicked: {
+                        if (root.revealInPopup)
+                            overflow.visible = !overflow.visible;
+                        else
+                            strip.inlineExpanded = !strip.inlineExpanded;
                     }
 
-                    TrayButton {
-                        required property SystemTrayItem modelData
+                    contentItem: Item {
+                        DIcon {
+                            anchors.centerIn: parent
+                            name: root.revealInPopup || strip.vertical ? (strip.expanded ? "keyboard_arrow_up" : "keyboard_arrow_down") : (strip.expanded ? "chevron_left" : "chevron_right")
+                            color: Theme.widgetTextColor
+                            size: Math.max(1, Math.min(strip.imageSize, 20))
+                        }
+                    }
+                }
 
-                        contextMenu: stripMenu
-                        trayItem: modelData
-                        edge: root.axis?.edge ?? (strip.vertical ? "left" : "top")
-                        width: strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize
-                        height: !strip.vertical && !strip.squareCells ? strip.targetSize : strip.cellSize
-                        imageSize: strip.imageSize
-                        normalizeIcon: strip.options.normalizeIcons !== false
-                        customIcon: strip.customIcons.get(modelData?.id) || ""
-                        iconTheme: root.iconTheme
-                        preferMonochrome: strip.options.preferMonochrome === true
-                        iconOpacity: (strip.options.iconOpacity ?? 100) / 100
-                        saturation: (strip.options.saturation ?? 100) / 100 - 1
-                        tintEnabled: (strip.options.colorMode || "original") !== "original"
-                        tintColor: strip.tintColor
-                        tintStrength: (strip.options.tintStrength ?? 100) / 100
-                        showTooltip: strip.options.showTooltip !== false
-                        showAttention: strip.options.showAttention !== false
+                TrayIconGrid {
+                    visible: items.length > 0
+                    items: strip.inlineExpanded ? root.trayItems : root.pinnedItems
+                    options: strip.options
+                    customIcons: strip.customIcons
+                    iconTheme: root.iconTheme
+                    edge: strip.edge
+                    cellWidth: arrow.width
+                    cellHeight: arrow.height
+                    imageSize: strip.imageSize
+                    columns: strip.vertical ? 1 : Math.max(1, items.length)
+                    spacing: strip.iconSpacing
+                }
+            }
+
+            PopupWindow {
+                id: overflow
+
+                readonly property int padding: Theme.spacingS
+                readonly property int popupCell: Math.max(30, strip.cellSize)
+                readonly property int popupSpacing: strip.iconSpacing
+                readonly property int popupColumns: Math.max(1, Math.min(root.foldedItems.length, 8, Math.floor(((strip.Screen.width || 640) - padding * 2 + popupSpacing) / (popupCell + popupSpacing))))
+                readonly property int rows: Math.max(1, Math.ceil(root.foldedItems.length / popupColumns))
+                readonly property int openingEdge: ({
+                        top: Edges.Bottom,
+                        bottom: Edges.Top,
+                        left: Edges.Right,
+                        right: Edges.Left
+                    })[strip.edge] ?? Edges.Bottom
+
+                visible: false
+                color: "transparent"
+                grabFocus: true
+                anchor.item: arrow
+                anchor.edges: openingEdge
+                anchor.gravity: openingEdge
+                anchor.adjustment: PopupAdjustment.Flip | PopupAdjustment.Slide
+                implicitWidth: padding * 2 + popupColumns * popupCell + (popupColumns - 1) * popupSpacing
+                implicitHeight: Math.min((strip.Screen.height || 720) * 0.6, padding * 2 + rows * popupCell + (rows - 1) * popupSpacing)
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.cornerRadiusM
+                    color: Theme.readableSurface
+                    border.color: Theme.outlineVariant
+                    border.width: 1
+
+                    Flickable {
+                        anchors.fill: parent
+                        anchors.margins: overflow.padding
+                        clip: true
+                        contentWidth: width
+                        contentHeight: popupGrid.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        focus: true
+
+                        Keys.onEscapePressed: overflow.visible = false
+                        ScrollBar.vertical: ScrollBar {
+                            policy: ScrollBar.AsNeeded
+                        }
+
+                        TrayIconGrid {
+                            id: popupGrid
+                            items: overflow.visible ? root.foldedItems : []
+                            options: strip.options
+                            customIcons: strip.customIcons
+                            iconTheme: root.iconTheme
+                            edge: strip.edge
+                            cellWidth: overflow.popupCell
+                            cellHeight: overflow.popupCell
+                            imageSize: strip.imageSize
+                            columns: overflow.popupColumns
+                            spacing: overflow.popupSpacing
+                        }
                     }
                 }
             }

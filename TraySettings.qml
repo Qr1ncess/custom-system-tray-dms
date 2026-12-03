@@ -258,6 +258,22 @@ PluginSettings {
         collapsible: true
         expanded: false
 
+        SettingsToggleRow {
+            text: I18n.trFor("customSystemTray", "Always collapsed")
+            description: I18n.trFor("customSystemTray", "Keep apps behind the tray arrow until you open it.")
+            checked: root.setting("collapseTray", false)
+            onToggled: checked => root.saveValue("collapseTray", checked)
+        }
+
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Tray arrow")
+            description: I18n.trFor("customSystemTray", "Reveal hidden apps on the bar or in a popup.")
+            model: [I18n.trFor("customSystemTray", "Side arrow"), I18n.trFor("customSystemTray", "Down arrow")]
+            values: ["inline", "popup"]
+            value: root.setting("trayRevealMode", "inline")
+            onValueSelected: value => root.saveValue("trayRevealMode", value)
+        }
+
         SettingsButtonGroupRow {
             text: I18n.trFor("customSystemTray", "Context menu theme")
             description: I18n.trFor("customSystemTray", "Follow the DMS palette or choose a light or dark menu.")

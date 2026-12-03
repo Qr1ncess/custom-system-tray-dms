@@ -35,7 +35,7 @@ Open **DMS Settings → Plugins → Custom System Tray**. Here's where to find t
 - **Layout** — Pick square cells or let them fit the bar. Set the icon size, spacing, and padding yourself or switch to **Automatic**. Your manual values are saved for when you switch back.
 - **Color and opacity** — Keep the original colors, use the DMS accent, or pick a tint. You can also adjust saturation and opacity.
 - **App overrides** — Pick an app and click **Choose from themes** to browse icons in a separate window, or choose an image file. **Restore default icon** goes back to automatic matching. If the theme has no match, the tray uses the icon the app provides.
-- **Tray behavior** — Turn tooltips, passive items, and attention markers on or off. The context menu follows DMS by default. Pick **Light** or **Dark** here if you want to set it yourself.
+- **Tray behavior** — Turn on **Always collapsed** to keep icons behind an arrow. Pick **Side arrow** to expand the icons on the bar, or **Down arrow** to open them in a popup. Use **Tray visibility** under **App overrides** to keep individual apps on the bar or behind the arrow. You can also toggle tooltips, passive items, and attention markers. The context menu follows DMS by default. Pick **Light** or **Dark** here if you want to set it yourself.
 
 Left-click an icon to activate the app, or right-click for its menu. Some apps open their menu with a left click. Apps can also respond to middle-click and scrolling. With the keyboard, use Tab to move between icons, Enter or Space to activate one, and the Menu key to open its menu.
 

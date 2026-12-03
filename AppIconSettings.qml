@@ -16,6 +16,7 @@ Column {
     required property int settingsRevision
 
     property var savedIcons: []
+    property var visibilityRules: []
     property string selectedId: ""
     property var pendingIcon: null
     property string failedAppId: ""
@@ -23,7 +24,7 @@ Column {
 
     readonly property var applications: {
         const titles = new Map();
-        for (const entry of savedIcons)
+        for (const entry of savedIcons.concat(visibilityRules))
             titles.set(entry.appId, entry.title || entry.appId);
         for (const item of SystemTray.items.values) {
             if (item.id && !TrayMenuManager.isEnvHidden(item.id))
@@ -35,6 +36,7 @@ Column {
                 })).sort((first, second) => first.title.localeCompare(second.title) || first.appId.localeCompare(second.appId));
     }
     readonly property var currentApp: applications.find(entry => entry.appId === selectedId) ?? applications[0] ?? null
+    readonly property string currentVisibility: visibilityRules.find(rule => rule.appId === currentApp?.appId)?.mode ?? "default"
     readonly property var currentIcon: savedIcons.find(entry => entry.appId === currentApp?.appId) ?? null
 
     width: parent.width
@@ -43,6 +45,21 @@ Column {
     function loadValue() {
         const values = settings.loadValue("appIcons", []);
         savedIcons = Array.isArray(values) ? values.filter(entry => typeof entry?.appId === "string" && entry.appId && typeof entry.icon === "string" && entry.icon.startsWith("file:///")) : [];
+        const rules = settings.loadValue("appVisibility", []);
+        visibilityRules = Array.isArray(rules) ? rules.filter(rule => typeof rule?.appId === "string" && rule.appId && (rule.mode === "show" || rule.mode === "hide")) : [];
+    }
+
+    function setVisibility(mode: string) {
+        if (!currentApp)
+            return;
+        const rules = visibilityRules.filter(rule => rule.appId !== currentApp.appId);
+        if (mode !== "default")
+            rules.push({
+                appId: currentApp.appId,
+                title: currentApp.title,
+                mode
+            });
+        settings.saveValue("appVisibility", rules);
     }
 
     function saveIcon(appId: string, entry: var) {
@@ -74,12 +91,23 @@ Column {
     DDropdown {
         width: parent.width
         enabled: root.applications.length > 0
-        text: I18n.trFor("customSystemTray", "Custom app icons")
-        description: I18n.trFor("customSystemTray", "Choose an app and an icon from a theme or a local file.")
+        text: I18n.trFor("customSystemTray", "Tray application")
+        description: I18n.trFor("customSystemTray", "Choose an app to change its visibility or icon.")
         currentValue: root.currentApp?.appId ?? ""
         options: root.applications.map(entry => entry.title)
         optionValues: root.applications.map(entry => entry.appId)
         onValueChanged: appId => root.selectedId = appId
+    }
+
+    DDropdown {
+        width: parent.width
+        visible: !!root.currentApp
+        text: I18n.trFor("customSystemTray", "Tray visibility")
+        description: I18n.trFor("customSystemTray", "Hidden apps are available from the tray arrow.")
+        currentValue: root.currentVisibility
+        options: [I18n.trFor("customSystemTray", "Follow tray setting"), I18n.trFor("customSystemTray", "Always show"), I18n.trFor("customSystemTray", "Always hide")]
+        optionValues: ["default", "show", "hide"]
+        onValueChanged: mode => root.setVisibility(mode)
     }
 
     StyledText {
