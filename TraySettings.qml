@@ -45,7 +45,16 @@ PluginSettings {
         }
     }
 
+    ToggleSetting {
+        id: autoSize
+        settingKey: "autoIconSize"
+        label: I18n.trFor("customSystemTray", "Automatic icon size")
+        description: I18n.trFor("customSystemTray", "Scale icons with the DMS bar.")
+        defaultValue: root.loadValue("iconSize", 0) === 0
+    }
+
     SliderSetting {
+        visible: !autoSize.value
         settingKey: "iconSize"
         label: I18n.trFor("customSystemTray", "Icon size")
         description: I18n.trFor("customSystemTray", "0 follows the bar size. Icons fit inside the available space.")
@@ -53,6 +62,13 @@ PluginSettings {
         maximum: 48
         defaultValue: 0
         unit: "px"
+    }
+
+    ToggleSetting {
+        settingKey: "normalizeIcons"
+        label: I18n.trFor("customSystemTray", "Normalize visible icon size")
+        description: I18n.trFor("customSystemTray", "Fit the visible artwork by trimming transparent margins.")
+        defaultValue: true
     }
 
     ToggleSetting {
@@ -74,7 +90,16 @@ PluginSettings {
         unit: "px"
     }
 
+    ToggleSetting {
+        id: autoGaps
+        settingKey: "autoGaps"
+        label: I18n.trFor("customSystemTray", "Automatic spacing and padding")
+        description: I18n.trFor("customSystemTray", "Scale spacing and padding with the bar thickness.")
+        defaultValue: false
+    }
+
     SliderSetting {
+        visible: !autoGaps.value
         settingKey: "iconSpacing"
         label: I18n.trFor("customSystemTray", "Spacing")
         description: I18n.trFor("customSystemTray", "Space between icons.")
@@ -85,6 +110,7 @@ PluginSettings {
     }
 
     SliderSetting {
+        visible: !autoGaps.value
         settingKey: "horizontalPadding"
         label: I18n.trFor("customSystemTray", "Left and right padding")
         description: I18n.trFor("customSystemTray", "Space at each horizontal edge of the tray.")
@@ -95,6 +121,7 @@ PluginSettings {
     }
 
     SliderSetting {
+        visible: !autoGaps.value
         settingKey: "verticalPadding"
         label: I18n.trFor("customSystemTray", "Top and bottom padding")
         description: I18n.trFor("customSystemTray", "Space at each vertical edge of the tray.")
@@ -106,6 +133,7 @@ PluginSettings {
 
     AppIconSettings {
         settings: root
+        themes: root.installedThemes
     }
 
     SliderSetting {

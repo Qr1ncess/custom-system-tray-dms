@@ -2,7 +2,7 @@
     "id": "customSystemTray",
     "name": "Custom System Tray",
     "description": "A StatusNotifier tray with its own icon theme and appearance settings.",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "author": "Custom System Tray contributors",
     "icon": "widgets",
     "type": "widget",
@@ -10,6 +10,6 @@
     "component": "./TrayWidget.qml",
     "settings": "./TraySettings.qml",
     "requires_dms": ">=2.1.2",
-    "dependencies": ["python3"],
+    "dependencies": ["python3", "papirus-icon-theme"],
     "permissions": ["settings_read", "settings_write", "process"]
 }

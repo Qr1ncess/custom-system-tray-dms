@@ -12,6 +12,7 @@ Item {
     required property SystemTrayItem trayItem
     required property string edge
     required property int imageSize
+    required property bool normalizeIcon
     required property string iconTheme
     required property string customIcon
     required property real iconOpacity
@@ -105,14 +106,6 @@ Item {
     Keys.onSpacePressed: root.activate(width / 2, height / 2)
     Keys.onMenuPressed: root.openMenu(width / 2, height / 2)
 
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.cornerRadiusXS
-        color: Theme.surfaceText
-        opacity: mouse.pressed ? 0.16 : 0.08
-        visible: mouse.containsMouse || root.activeFocus
-    }
-
     Item {
         id: iconBox
         anchors.centerIn: parent
@@ -120,28 +113,47 @@ Item {
         height: root.imageSize
         opacity: root.iconOpacity
 
-        Image {
-            id: artwork
+        Item {
             anchors.fill: parent
-            asynchronous: true
-            retainWhileLoading: true
-            fillMode: Image.PreserveAspectFit
-            sourceSize: Qt.size(root.pixelSize, root.pixelSize)
-            source: root.displayedIcon
-            visible: status === Image.Ready || (status === Image.Loading && implicitWidth > 0)
-            onStatusChanged: {
-                if (status !== Image.Error)
-                    return;
-                if (root.customIcon && String(source) === String(Qt.resolvedUrl(root.customIcon)))
-                    root.failedCustomIcon = root.customIcon;
-                else if (root.themeIcon && String(source) === String(Qt.resolvedUrl(root.themeIcon)))
-                    root.failedThemeIcon = root.themeIcon;
-            }
+            clip: true
             layer.enabled: root.saturation !== 0 || (root.tintEnabled && root.tintStrength > 0)
             layer.effect: MultiEffect {
                 saturation: root.saturation
                 colorization: root.tintEnabled ? root.tintStrength : 0
                 colorizationColor: root.tintColor
+            }
+
+            Image {
+                id: artwork
+
+                readonly property rect bounds: trimLoader.item?.bounds ?? Qt.rect(0, 0, 1, 1)
+                readonly property real fullSize: Math.max(1, implicitWidth, implicitHeight)
+                readonly property real visibleSize: Math.max(fullSize / 4, implicitWidth * bounds.width, implicitHeight * bounds.height)
+                width: implicitWidth * iconBox.width / visibleSize
+                height: implicitHeight * iconBox.height / visibleSize
+                x: iconBox.width / 2 - width * (bounds.x + bounds.width / 2)
+                y: iconBox.height / 2 - height * (bounds.y + bounds.height / 2)
+                asynchronous: true
+                retainWhileLoading: true
+                sourceSize: Qt.size(root.pixelSize * (root.normalizeIcon ? 2 : 1), root.pixelSize * (root.normalizeIcon ? 2 : 1))
+                source: root.displayedIcon
+                visible: status === Image.Ready || (status === Image.Loading && implicitWidth > 0)
+                onStatusChanged: {
+                    if (status !== Image.Error)
+                        return;
+                    if (root.customIcon && String(source) === String(Qt.resolvedUrl(root.customIcon)))
+                        root.failedCustomIcon = root.customIcon;
+                    else if (root.themeIcon && String(source) === String(Qt.resolvedUrl(root.themeIcon)))
+                        root.failedThemeIcon = root.themeIcon;
+                }
+            }
+        }
+
+        Loader {
+            id: trimLoader
+            active: root.normalizeIcon && artwork.status === Image.Ready
+            sourceComponent: IconBounds {
+                iconSource: artwork.source
             }
         }
 

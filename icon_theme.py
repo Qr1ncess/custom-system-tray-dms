@@ -96,7 +96,7 @@ def find_file(directories, name):
     return None
 
 
-def find_in_index(index, directories, name, size, scale):
+def ranked_directories(index, directories, size, scale):
     info = index["Icon Theme"]
     subdirs = dict.fromkeys(entries(info.get("Directories", "")) +
                             entries(info.get("ScaledDirectories", "")))
@@ -109,32 +109,67 @@ def find_in_index(index, directories, name, size, scale):
         if rank is not None:
             ranked.append((rank, path))
     ranked.sort(key=lambda entry: entry[0])
-    return find_file((directory / path for _, path in ranked for directory in directories), name)
+    return (directory / path for _, path in ranked for directory in directories)
 
 
-def find_themed_icon(theme, bases, name, size, scale):
+def theme_indexes(theme, bases):
     visited = set()
 
     def visit(current):
         if not safe_name(current) or current in visited:
-            return None
+            return
         visited.add(current)
         directories = [base / current for base in bases]
         index = read_index(directories)
         if index is None:
-            return None
-        match = find_in_index(index, directories, name, size, scale)
+            return
+        yield index, directories
+        for parent in entries(index["Icon Theme"].get("Inherits", "")):
+            if parent != "hicolor":
+                yield from visit(parent)
+
+    yield from visit(theme)
+    yield from visit("hicolor")
+
+
+def find_themed_icon(theme, bases, name, size, scale):
+    for index, directories in theme_indexes(theme, bases):
+        match = find_file(ranked_directories(index, directories, size, scale), name)
         if match:
             return match
-        for parent in entries(index["Icon Theme"].get("Inherits", "")):
-            if parent == "hicolor":
-                continue
-            match = visit(parent)
-            if match:
-                return match
-        return None
+    return None
 
-    return visit(theme) or visit("hicolor")
+
+def catalog(theme, query, bases):
+    if not safe_name(theme):
+        return []
+    words = query.casefold().split()
+    results = {}
+    for index, directories in theme_indexes(theme, bases):
+        for directory in ranked_directories(index, directories, 32, 1):
+            try:
+                with os.scandir(directory) as icons:
+                    for icon in icons:
+                        name, extension = os.path.splitext(icon.name)
+                        if extension not in IMAGE_TYPES or name in results:
+                            continue
+                        if all(word in name.casefold() for word in words) and icon.is_file():
+                            results[name] = Path(icon.path)
+            except OSError:
+                continue
+
+    def order(name):
+        path = results[name]
+        group = path.parent.name.lower()
+        prefix = " ".join(words)
+        return (
+            bool(prefix) and not name.casefold().startswith(prefix),
+            group not in {"panel", "status", "apps"},
+            name.casefold(),
+        )
+
+    return [{"name": name, "url": results[name].as_uri()}
+            for name in sorted(results, key=order)[:60]]
 
 
 def lookup(theme, name, size, scale, app_directory, bases, loose):
@@ -151,7 +186,7 @@ def lookup(theme, name, size, scale, app_directory, bases, loose):
             return match
         index = read_index([directory])
         if index is not None:
-            match = find_in_index(index, [directory], name, size, scale)
+            match = find_file(ranked_directories(index, [directory], size, scale), name)
             if match:
                 return match
         match = find_themed_icon("hicolor", [directory], name, size, scale)
@@ -164,6 +199,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list")
+    browse = commands.add_parser("catalog")
+    browse.add_argument("theme")
+    browse.add_argument("query")
     find = commands.add_parser("lookup")
     find.add_argument("theme")
     find.add_argument("name")
@@ -174,6 +212,8 @@ def main():
     bases, loose = icon_roots()
     if args.command == "list":
         print(json.dumps(installed_themes(bases)))
+    elif args.command == "catalog":
+        print(json.dumps(catalog(args.theme, args.query, bases)))
     else:
         path = lookup(args.theme, args.name, args.size, args.scale, args.app_directory, bases, loose)
         if path:

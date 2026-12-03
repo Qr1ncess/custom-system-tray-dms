@@ -12,11 +12,13 @@ Column {
     id: root
 
     required property PluginSettings settings
+    required property var themes
 
     property var savedIcons: []
     property string selectedId: ""
     property var pendingIcon: null
     property string failedAppId: ""
+    property var pickerApp: null
 
     readonly property var applications: {
         const titles = new Map();
@@ -50,10 +52,14 @@ Column {
     }
 
     function chooseIcon(app: var, path: string) {
-        if (!app || !path.startsWith("/"))
+        if (path.startsWith("/"))
+            selectIcon(app, "file://" + path.split("/").map(part => encodeURIComponent(part)).join("/"));
+    }
+
+    function selectIcon(app: var, icon: string) {
+        if (!app || !icon.startsWith("file:///"))
             return;
         failedAppId = "";
-        const icon = "file://" + path.split("/").map(part => encodeURIComponent(part)).join("/");
         pendingIcon = {
             appId: app.appId,
             title: app.title,
@@ -67,7 +73,7 @@ Column {
         width: parent.width
         enabled: root.applications.length > 0
         text: I18n.trFor("customSystemTray", "Custom app icons")
-        description: I18n.trFor("customSystemTray", "Choose an app and a local image to replace its tray icon.")
+        description: I18n.trFor("customSystemTray", "Choose an app and an icon from a theme or a local file.")
         currentValue: root.currentApp?.appId ?? ""
         options: root.applications.map(entry => entry.title)
         optionValues: root.applications.map(entry => entry.appId)
@@ -124,6 +130,14 @@ Column {
         spacing: Theme.spacingS
 
         DButton {
+            text: I18n.trFor("customSystemTray", "Choose from themes")
+            iconName: "image_search"
+            variant: "tonal"
+            enabled: !root.pendingIcon && root.themes.length > 0
+            onClicked: root.pickerApp = root.currentApp
+        }
+
+        DButton {
             text: I18n.trFor("customSystemTray", "Choose image")
             iconName: "folder_open"
             variant: "tonal"
@@ -146,6 +160,21 @@ Column {
                 root.failedAppId = "";
                 root.saveIcon(root.currentApp.appId, null);
             }
+        }
+    }
+
+    Loader {
+        width: parent.width
+        active: !!root.pickerApp
+        sourceComponent: ThemeIconPicker {
+            themes: root.themes
+            preferredTheme: root.settings.loadValue("iconTheme", "")
+            applicationTitle: root.pickerApp?.title || ""
+            onSelected: url => {
+                root.selectIcon(root.pickerApp, url);
+                root.pickerApp = null;
+            }
+            onCancelled: root.pickerApp = null
         }
     }
 
