@@ -1,23 +1,25 @@
-# Custom System Tray для DMS
+# Custom System Tray for DMS
 
-Плагин заменяет виджет **System Tray** на панели DMS в Hyprland. Он показывает приложения, зарегистрировавшиеся через StatusNotifierItem, на горизонтальных и вертикальных панелях.
+A replacement for the **System Tray** widget in Dux Modular Shell on Hyprland. It displays StatusNotifierItem apps on both horizontal and vertical bars.
 
-## Возможности
+## Features
 
-- **Тема иконок.** Можно использовать тему DMS или выбрать другую установленную тему, например Papirus, Tela или Breeze. Плагин учитывает наследование тем и размеры иконок для HiDPI.
-- **Оформление.** Одинаковые квадратные ячейки с общим размером иконок. Авторазмер следует настройкам панели, а автоотступы и интервал рассчитываются по её толщине. Доступны и ручные значения, а также непрозрачность, насыщенность и тонировка.
-- **Видимый размер.** Плагин измеряет непрозрачную часть изображения и вписывает её в общую область с сохранением пропорций. Выравнивание включено по умолчанию и отключается в настройках.
-- **Свои иконки приложений.** Выберите приложение в списке, затем нажмите **Выбрать из тем** для поиска по установленным наборам с предпросмотром или **Выбрать изображение** для локального файла. Кнопка **Вернуть исходную иконку** убирает замену.
-- **Поведение.** Подсказки при наведении, отображение пассивных элементов и индикатор для приложений, которым требуется внимание. Пустой трей скрывается.
-- **Управление.** Левый клик активирует приложение или открывает его меню, правый открывает контекстное меню, средний выполняет вторичное действие. Прокрутка передаётся приложению. С клавиатуры доступны Tab, Enter, пробел и клавиша меню.
+- **Icon themes.** Follow the DMS theme or choose an installed pack such as Papirus, Tela, or Breeze. The tray respects theme inheritance and HiDPI icon sizes.
+- **Native monochrome variants.** Choose **Icons → Icon variants → Prefer monochrome** to look for artwork such as `-symbolic`, `-mono`, and `_tray_mono` in the selected theme and its parents. Apps use their usual icons when no variant is available.
+- **Layout and sizing.** Use square cells or fit the cells to the bar. Set icon size, spacing, and outer padding manually or let them follow the bar. Size normalization fits the visible artwork into a common area while preserving proportions.
+- **Color and opacity.** Keep original colors, use the DMS accent, or choose a custom tint. Adjust tint intensity, saturation, and opacity.
+- **Per-app overrides.** Under **App overrides**, select an app and browse installed themes with previews, or choose a local image. **Restore default icon** removes the override.
+- **Tray behavior.** Toggle tooltips, passive items, and attention markers. An empty tray hides automatically.
 
-Трей автоматически ищет иконку приложения в выбранной теме, даже если приложение передаёт готовое изображение. Если подходящей иконки нет, используется трейная иконка приложения. Ручной выбор имеет приоритет. Для статуса «требуется внимание» трей использует специальную иконку приложения, если она доступна.
+The tray looks up app icons in the selected theme even when the app sends a bitmap. It falls back to the app's tray icon when the theme has no match. Manual overrides take priority, and apps that need attention retain their status-specific icon when available.
 
-## Установка
+Left-click activates an app or opens its menu. Right-click opens the context menu, middle-click triggers the secondary action, and scrolling is forwarded to the app. Use Tab to move focus, then Enter, Space, or the Menu key to interact.
 
-Нужен **DMS 2.1.2 или новее** и `python3`. Плагин проверен с Quickshell 0.3.2. Для Arch Linux скрипт `./install.sh` устанавливает недостающие пакеты `python` и `papirus-icon-theme` через Pacman и создаёт ссылку на плагин. На других дистрибутивах установите Python и Papirus через свой менеджер пакетов. [Papirus для Arch Linux](https://archlinux.org/packages/extra/any/papirus-icon-theme/)
+## Installation
 
-1. Из корня репозитория запустите `./install.sh` или добавьте ссылку на плагин вручную.
+Requires **DMS 2.1.2 or later** and `python3`. Tested with Quickshell 0.3.2. On Arch Linux, `./install.sh` installs missing `python` and `papirus-icon-theme` packages with Pacman and creates the plugin symlink. On other distributions, install Python and Papirus with your package manager. [Papirus for Arch Linux](https://archlinux.org/packages/extra/any/papirus-icon-theme/)
+
+1. From the repository root, run `./install.sh` or create the symlink yourself.
 
    ```sh
    plugin_dir="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins"
@@ -25,20 +27,26 @@
    ln -s "$PWD" "$plugin_dir/customSystemTray"
    ```
 
-   Оставьте репозиторий по тому же пути, пока используете ссылку. Если в каталоге плагинов уже есть `customSystemTray`, проверьте, куда он указывает, перед заменой.
+   Keep the repository at its current path while using the symlink. If `customSystemTray` already exists in the plugins directory, check where it points before replacing it.
 
-2. Откройте настройки DMS → **Plugins**, выполните сканирование и включите **Custom System Tray**. То же можно сделать командами.
+2. Open **DMS Settings → Plugins**, scan for plugins, and enable **Custom System Tray**. You can also use these commands.
 
    ```sh
    dms ipc call plugin-scan scan
    dms ipc call plugins enable customSystemTray
    ```
 
-3. В настройках панели добавьте **Custom System Tray** в нужную секцию и уберите штатный **System Tray**, чтобы иконки показывались один раз.
-4. Откройте настройки **Custom System Tray** на странице плагинов или командой `dms ipc call settings openWith plugin:customSystemTray`.
+3. In the bar settings, add **Custom System Tray** to the desired section and remove **System Tray** to avoid duplicate icons.
+4. Open the plugin's settings from **Plugins → Custom System Tray**, or run `dms ipc call settings openWith plugin:customSystemTray`.
 
-Если включены **Автоматический размер иконок** или **Автоматические интервалы и отступы**, ручные значения сохраняются для переключения обратно. Сторона квадрата **0** подбирается по размеру иконки. Ячейки с внешними отступами ограничены толщиной панели. Квадратные ячейки включены по умолчанию, их можно отключить. Темы ищутся в пользовательских и системных каталогах иконок XDG, включая каталоги Flatpak, а также в `~/.icons`. После установки новой темы откройте настройки плагина заново.
+## Configuration
 
-Для диагностики используйте `dms ipc call plugins status customSystemTray`. Чтобы попробовать поиск темы отдельно, запустите `python3 icon_theme.py list` из корня репозитория.
+Expand **Layout**, **Color and opacity**, **App overrides**, or **Tray behavior** to see the controls for that section.
 
-[Документация плагинов DMS](https://duxlabs.dev/docs/dankmaterialshell/plugin-development/) · [Спецификация тем иконок freedesktop.org](https://specifications.freedesktop.org/icon-theme/latest/)
+Switching icon size or spacing to **Automatic** keeps your manual values for later. Automatic square size follows the icon size. Cells and padding fit within the bar thickness. Square cells and size normalization are enabled by default.
+
+The plugin searches the user and system XDG icon directories, Flatpak export directories, and `~/.icons`. Reopen the plugin settings after installing another theme.
+
+Run `dms ipc call plugins status customSystemTray` to check the plugin status, or `python3 icon_theme.py list` from the repository root to list available themes.
+
+[DMS plugin documentation](https://duxlabs.dev/docs/dankmaterialshell/plugin-development/) · [freedesktop.org Icon Theme Specification](https://specifications.freedesktop.org/icon-theme/latest/)
