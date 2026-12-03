@@ -105,6 +105,7 @@ PluginComponent {
                         normalizeIcon: strip.options.normalizeIcons !== false
                         customIcon: strip.customIcons.get(modelData?.id) || ""
                         iconTheme: root.iconTheme
+                        preferMonochrome: strip.options.preferMonochrome === true
                         iconOpacity: (strip.options.iconOpacity ?? 100) / 100
                         saturation: (strip.options.saturation ?? 100) / 100 - 1
                         tintEnabled: (strip.options.colorMode || "original") !== "original"

@@ -2,13 +2,39 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
+import qs.Modules.Settings.Widgets
+import qs.Services
 
 PluginSettings {
     id: root
+
     pluginId: "customSystemTray"
 
     property var installedThemes: []
+    property int settingsRevision: 0
+
+    readonly property string selectedTheme: setting("iconTheme", "@dms") || "@dms"
+    readonly property bool autoIconSize: setting("autoIconSize", setting("iconSize", 0) === 0)
+    readonly property bool autoGaps: setting("autoGaps", false)
+    readonly property bool squareCells: setting("squareCells", true)
+    readonly property string colorMode: setting("colorMode", "original")
+    readonly property color tintColor: {
+        const value = setting("iconColor", "#8AADF4");
+        return typeof value === "string" ? value : "#8AADF4";
+    }
+    readonly property var themeValues: {
+        const themes = ["@dms"].concat(installedThemes);
+        if (!themes.includes(selectedTheme))
+            themes.push(selectedTheme);
+        return themes;
+    }
+
+    function setting(key: string, fallback: var): var {
+        void settingsRevision;
+        return loadValue(key, fallback);
+    }
 
     Component.onCompleted: {
         const helper = Paths.strip(Qt.resolvedUrl("icon_theme.py"));
@@ -18,197 +44,237 @@ PluginSettings {
         }, 0, 5000, root);
     }
 
-    SelectionSetting {
-        id: themeChooser
-        settingKey: "iconTheme"
-        label: I18n.trFor("customSystemTray", "Icon theme")
-        description: I18n.trFor("customSystemTray", "Use this theme for app icons when a match is available.")
-        defaultValue: "@dms"
-        options: {
-            const choices = [
-                {
-                    label: I18n.trFor("customSystemTray", "Follow DMS"),
-                    value: "@dms"
-                }
-            ];
-            for (const theme of root.installedThemes)
-                choices.push({
-                    label: theme,
-                    value: theme
-                });
-            if (value && value !== "@dms" && !root.installedThemes.includes(value))
-                choices.push({
-                    label: value,
-                    value: value
-                });
-            return choices;
+    QtObject {
+        // PluginSettings reloads its direct children when plugin data changes.
+        function loadValue() {
+            ++root.settingsRevision;
         }
     }
 
-    ToggleSetting {
-        id: autoSize
-        settingKey: "autoIconSize"
-        label: I18n.trFor("customSystemTray", "Automatic icon size")
-        description: I18n.trFor("customSystemTray", "Scale icons with the DMS bar.")
-        defaultValue: root.loadValue("iconSize", 0) === 0
+    SettingsCard {
+        title: I18n.trFor("customSystemTray", "Icons")
+        collapsible: true
+
+        SettingsDropdownRow {
+            text: I18n.trFor("customSystemTray", "Icon theme")
+            description: I18n.trFor("customSystemTray", "Use this theme for app icons when a match is available.")
+            options: [I18n.trFor("customSystemTray", "Follow DMS")].concat(root.themeValues.slice(1))
+            optionValues: root.themeValues
+            currentValue: root.selectedTheme
+            onValueChanged: value => root.saveValue("iconTheme", value)
+        }
+
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Icon variants")
+            description: I18n.trFor("customSystemTray", "Prefer symbolic or monochrome artwork from the theme when available.")
+            model: [I18n.trFor("customSystemTray", "Standard"), I18n.trFor("customSystemTray", "Prefer monochrome")]
+            values: [false, true]
+            value: root.setting("preferMonochrome", false)
+            onValueSelected: value => root.saveValue("preferMonochrome", value)
+        }
+
+        SettingsToggleRow {
+            text: I18n.trFor("customSystemTray", "Normalize visible icon size")
+            description: I18n.trFor("customSystemTray", "Fit the visible artwork by trimming transparent margins.")
+            checked: root.setting("normalizeIcons", true)
+            onToggled: checked => root.saveValue("normalizeIcons", checked)
+        }
     }
 
-    SliderSetting {
-        visible: !autoSize.value
-        settingKey: "iconSize"
-        label: I18n.trFor("customSystemTray", "Icon size")
-        description: I18n.trFor("customSystemTray", "0 follows the bar size. Icons fit inside the available space.")
-        minimum: 0
-        maximum: 48
-        defaultValue: 0
-        unit: "px"
+    SettingsCard {
+        title: I18n.trFor("customSystemTray", "Layout")
+        collapsible: true
+        expanded: false
+
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Icon size")
+            description: I18n.trFor("customSystemTray", "Automatic size follows the DMS bar.")
+            model: [I18n.trFor("customSystemTray", "Automatic"), I18n.trFor("customSystemTray", "Manual")]
+            values: [true, false]
+            value: root.autoIconSize
+            onValueSelected: value => root.saveValue("autoIconSize", value)
+        }
+
+        SettingsSliderRow {
+            visible: !root.autoIconSize
+            text: I18n.trFor("customSystemTray", "Manual icon size")
+            value: root.setting("iconSize", 0)
+            minimum: 0
+            maximum: 48
+            minimumLabel: I18n.trFor("customSystemTray", "Bar size")
+            unit: "px"
+            onSliderValueChanged: value => root.saveValue("iconSize", value)
+        }
+
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Cell shape")
+            model: [I18n.trFor("customSystemTray", "Square"), I18n.trFor("customSystemTray", "Fit bar")]
+            values: [true, false]
+            value: root.squareCells
+            onValueSelected: value => root.saveValue("squareCells", value)
+        }
+
+        SettingsSliderRow {
+            visible: root.squareCells
+            text: I18n.trFor("customSystemTray", "Square size")
+            description: I18n.trFor("customSystemTray", "Automatic size follows the icon size.")
+            value: root.setting("squareSize", 0)
+            minimum: 0
+            maximum: 48
+            minimumLabel: I18n.trFor("customSystemTray", "Automatic")
+            unit: "px"
+            onSliderValueChanged: value => root.saveValue("squareSize", value)
+        }
+
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Spacing and padding")
+            description: I18n.trFor("customSystemTray", "Scale spacing and padding with the bar thickness.")
+            model: [I18n.trFor("customSystemTray", "Automatic"), I18n.trFor("customSystemTray", "Manual")]
+            values: [true, false]
+            value: root.autoGaps
+            onValueSelected: value => root.saveValue("autoGaps", value)
+        }
+
+        SettingsSliderRow {
+            visible: !root.autoGaps
+            text: I18n.trFor("customSystemTray", "Spacing between icons")
+            value: root.setting("iconSpacing", 4)
+            minimum: 0
+            maximum: 20
+            unit: "px"
+            onSliderValueChanged: value => root.saveValue("iconSpacing", value)
+        }
+
+        SettingsSliderRow {
+            visible: !root.autoGaps
+            text: I18n.trFor("customSystemTray", "Left and right padding")
+            value: root.setting("horizontalPadding", 0)
+            minimum: 0
+            maximum: 24
+            unit: "px"
+            onSliderValueChanged: value => root.saveValue("horizontalPadding", value)
+        }
+
+        SettingsSliderRow {
+            visible: !root.autoGaps
+            text: I18n.trFor("customSystemTray", "Top and bottom padding")
+            value: root.setting("verticalPadding", 0)
+            minimum: 0
+            maximum: 24
+            unit: "px"
+            onSliderValueChanged: value => root.saveValue("verticalPadding", value)
+        }
     }
 
-    ToggleSetting {
-        settingKey: "normalizeIcons"
-        label: I18n.trFor("customSystemTray", "Normalize visible icon size")
-        description: I18n.trFor("customSystemTray", "Fit the visible artwork by trimming transparent margins.")
-        defaultValue: true
-    }
+    SettingsCard {
+        title: I18n.trFor("customSystemTray", "Color and opacity")
+        collapsible: true
+        expanded: false
 
-    ToggleSetting {
-        id: squareCells
-        settingKey: "squareCells"
-        label: I18n.trFor("customSystemTray", "Square cells")
-        description: I18n.trFor("customSystemTray", "Center all icons in equal square cells while keeping their proportions.")
-        defaultValue: true
-    }
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Color mode")
+            model: [I18n.trFor("customSystemTray", "Original colors"), I18n.trFor("customSystemTray", "DMS accent"), I18n.trFor("customSystemTray", "Custom color")]
+            values: ["original", "accent", "custom"]
+            value: root.colorMode
+            onValueSelected: value => root.saveValue("colorMode", value)
+        }
 
-    SliderSetting {
-        visible: squareCells.value
-        settingKey: "squareSize"
-        label: I18n.trFor("customSystemTray", "Square size")
-        description: I18n.trFor("customSystemTray", "0 sizes the cells automatically from the icon size.")
-        minimum: 0
-        maximum: 48
-        defaultValue: 0
-        unit: "px"
-    }
+        SettingsRow {
+            visible: root.colorMode === "custom"
+            title: I18n.trFor("customSystemTray", "Tint color")
 
-    ToggleSetting {
-        id: autoGaps
-        settingKey: "autoGaps"
-        label: I18n.trFor("customSystemTray", "Automatic spacing and padding")
-        description: I18n.trFor("customSystemTray", "Scale spacing and padding with the bar thickness.")
-        defaultValue: false
-    }
+            Row {
+                spacing: Theme.spacingS
+                anchors.verticalCenter: parent.verticalCenter
 
-    SliderSetting {
-        visible: !autoGaps.value
-        settingKey: "iconSpacing"
-        label: I18n.trFor("customSystemTray", "Spacing")
-        description: I18n.trFor("customSystemTray", "Space between icons.")
-        minimum: 0
-        maximum: 20
-        defaultValue: 4
-        unit: "px"
-    }
+                DColorSwatch {
+                    width: Theme.iconSize
+                    height: width
+                    swatchColor: root.tintColor
+                    anchors.verticalCenter: parent.verticalCenter
+                }
 
-    SliderSetting {
-        visible: !autoGaps.value
-        settingKey: "horizontalPadding"
-        label: I18n.trFor("customSystemTray", "Left and right padding")
-        description: I18n.trFor("customSystemTray", "Space at each horizontal edge of the tray.")
-        minimum: 0
-        maximum: 24
-        defaultValue: 0
-        unit: "px"
-    }
-
-    SliderSetting {
-        visible: !autoGaps.value
-        settingKey: "verticalPadding"
-        label: I18n.trFor("customSystemTray", "Top and bottom padding")
-        description: I18n.trFor("customSystemTray", "Space at each vertical edge of the tray.")
-        minimum: 0
-        maximum: 24
-        defaultValue: 0
-        unit: "px"
-    }
-
-    AppIconSettings {
-        settings: root
-        themes: root.installedThemes
-    }
-
-    SliderSetting {
-        settingKey: "iconOpacity"
-        label: I18n.trFor("customSystemTray", "Opacity")
-        minimum: 10
-        maximum: 100
-        defaultValue: 100
-        unit: "%"
-    }
-
-    SliderSetting {
-        settingKey: "saturation"
-        label: I18n.trFor("customSystemTray", "Saturation")
-        description: I18n.trFor("customSystemTray", "Set to 0 for grayscale.")
-        minimum: 0
-        maximum: 100
-        defaultValue: 100
-        unit: "%"
-    }
-
-    SelectionSetting {
-        id: coloring
-        settingKey: "colorMode"
-        label: I18n.trFor("customSystemTray", "Color mode")
-        defaultValue: "original"
-        options: [
-            {
-                label: I18n.trFor("customSystemTray", "Original colors"),
-                value: "original"
-            },
-            {
-                label: I18n.trFor("customSystemTray", "DMS accent"),
-                value: "accent"
-            },
-            {
-                label: I18n.trFor("customSystemTray", "Custom color"),
-                value: "custom"
+                DButton {
+                    text: String(root.tintColor)
+                    variant: "tonal"
+                    Accessible.name: I18n.trFor("customSystemTray", "Tint color")
+                    onClicked: {
+                        const picker = PopoutService.colorPickerModal;
+                        if (!picker)
+                            return;
+                        picker.selectedColor = root.tintColor;
+                        picker.pickerTitle = I18n.trFor("customSystemTray", "Tint color");
+                        picker.onColorSelectedCallback = color => root.saveValue("iconColor", String(color));
+                        picker.show();
+                    }
+                }
             }
-        ]
+        }
+
+        SettingsSliderRow {
+            visible: root.colorMode !== "original"
+            text: I18n.trFor("customSystemTray", "Tint intensity")
+            value: root.setting("tintStrength", 100)
+            minimum: 0
+            maximum: 100
+            unit: "%"
+            onSliderValueChanged: value => root.saveValue("tintStrength", value)
+        }
+
+        SettingsSliderRow {
+            text: I18n.trFor("customSystemTray", "Saturation")
+            description: I18n.trFor("customSystemTray", "Set to 0 for grayscale.")
+            value: root.setting("saturation", 100)
+            minimum: 0
+            maximum: 100
+            unit: "%"
+            onSliderValueChanged: value => root.saveValue("saturation", value)
+        }
+
+        SettingsSliderRow {
+            text: I18n.trFor("customSystemTray", "Opacity")
+            value: root.setting("iconOpacity", 100)
+            minimum: 10
+            maximum: 100
+            unit: "%"
+            onSliderValueChanged: value => root.saveValue("iconOpacity", value)
+        }
     }
 
-    ColorSetting {
-        visible: coloring.value === "custom"
-        settingKey: "iconColor"
-        label: I18n.trFor("customSystemTray", "Tint color")
-        defaultValue: "#8AADF4"
+    SettingsCard {
+        title: I18n.trFor("customSystemTray", "App overrides")
+        collapsible: true
+        expanded: false
+
+        AppIconSettings {
+            settings: root
+            settingsRevision: root.settingsRevision
+            themes: root.installedThemes
+        }
     }
 
-    SliderSetting {
-        visible: coloring.value !== "original"
-        settingKey: "tintStrength"
-        label: I18n.trFor("customSystemTray", "Tint intensity")
-        minimum: 0
-        maximum: 100
-        defaultValue: 100
-        unit: "%"
-    }
+    SettingsCard {
+        title: I18n.trFor("customSystemTray", "Tray behavior")
+        collapsible: true
+        expanded: false
 
-    ToggleSetting {
-        settingKey: "showPassive"
-        label: I18n.trFor("customSystemTray", "Show passive items")
-        description: I18n.trFor("customSystemTray", "Include apps that report a passive tray status.")
-        defaultValue: false
-    }
+        SettingsToggleRow {
+            text: I18n.trFor("customSystemTray", "Show passive items")
+            description: I18n.trFor("customSystemTray", "Include apps that report a passive tray status.")
+            checked: root.setting("showPassive", false)
+            onToggled: checked => root.saveValue("showPassive", checked)
+        }
 
-    ToggleSetting {
-        settingKey: "showTooltip"
-        label: I18n.trFor("customSystemTray", "Show tooltips")
-        defaultValue: true
-    }
+        SettingsToggleRow {
+            text: I18n.trFor("customSystemTray", "Show tooltips")
+            checked: root.setting("showTooltip", true)
+            onToggled: checked => root.saveValue("showTooltip", checked)
+        }
 
-    ToggleSetting {
-        settingKey: "showAttention"
-        label: I18n.trFor("customSystemTray", "Mark items that need attention")
-        defaultValue: true
+        SettingsToggleRow {
+            text: I18n.trFor("customSystemTray", "Mark items that need attention")
+            checked: root.setting("showAttention", true)
+            onToggled: checked => root.saveValue("showAttention", checked)
+        }
     }
 }

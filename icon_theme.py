@@ -10,6 +10,9 @@ import re
 
 IMAGE_TYPES = (".png", ".svg", ".xpm")
 NAME = re.compile(r"[A-Za-z0-9_.+-]+")
+MONO_SUFFIXES = ("-symbolic", "-mono", "-monochrome", "_mono", "_monochrome",
+                 "-tray-mono", "_tray_mono")
+MONO_NAME = re.compile(r"[-_](?:symbolic|mono|monochrome)(?:[-_](?:light|dark))?$", re.I)
 
 
 def safe_name(name):
@@ -196,13 +199,39 @@ def find_application_alias(directories, names):
     return None
 
 
-def lookup(theme, name, size, scale, app_directory, bases, loose, app_names=()):
+def find_monochrome_icon(indexes, tray_name, names, size, scale):
+    candidates = []
+    for name in (tray_name, *names):
+        if not safe_name(name):
+            continue
+        stem = Path(name).stem if Path(name).suffix in IMAGE_TYPES else name
+        if MONO_NAME.search(stem):
+            candidates.append(name)
+        else:
+            candidates.extend(stem + suffix for suffix in MONO_SUFFIXES)
+    candidates = list(dict.fromkeys(candidates))
+    for index, directories in indexes:
+        ranked = tuple(ranked_directories(index, directories, size, scale))
+        for candidate in candidates:
+            match = find_file(ranked, candidate)
+            if match:
+                return match
+    return None
+
+
+def lookup(theme, name, size, scale, app_directory, bases, loose, app_names=(),
+           prefer_monochrome=False):
     if size < 1 or scale < 1:
         return None
     names = list(dict.fromkeys(candidate for value in app_names if safe_name(value)
                                for candidate in (value, value.lower())))
     if theme:
-        for index, directories in theme_indexes(theme, bases):
+        indexes = tuple(theme_indexes(theme, bases))
+        if prefer_monochrome:
+            match = find_monochrome_icon(indexes, name, names, size, scale)
+            if match:
+                return match
+        for index, directories in indexes:
             if names:
                 app_dirs = tuple(ranked_directories(index, directories, size, scale, app_icons_only=True))
                 for candidate in names:
@@ -242,6 +271,7 @@ def main():
     browse.add_argument("theme")
     browse.add_argument("query")
     find = commands.add_parser("lookup")
+    find.add_argument("--prefer-monochrome", action="store_true")
     find.add_argument("theme")
     find.add_argument("name")
     find.add_argument("size", type=int)
@@ -255,7 +285,8 @@ def main():
     elif args.command == "catalog":
         print(json.dumps(catalog(args.theme, args.query, bases)))
     else:
-        path = lookup(args.theme, args.name, args.size, args.scale, args.app_directory, bases, loose, args.app_names)
+        path = lookup(args.theme, args.name, args.size, args.scale, args.app_directory,
+                      bases, loose, args.app_names, args.prefer_monochrome)
         if path:
             print(path.as_uri())
 

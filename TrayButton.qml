@@ -14,6 +14,7 @@ Item {
     required property int imageSize
     required property bool normalizeIcon
     required property string iconTheme
+    required property bool preferMonochrome
     required property string customIcon
     required property real iconOpacity
     required property real saturation
@@ -45,7 +46,12 @@ Item {
             left: Edges.Right,
             right: Edges.Left
         })[edge] ?? Edges.Bottom
-    readonly property string lookupKey: (iconTheme && (iconName || appNames.length)) || (iconName && appIconDirectory) ? JSON.stringify([iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(Screen.devicePixelRatio))), appIconDirectory].concat(appNames)) : ""
+    readonly property string lookupKey: {
+        if (!(iconTheme && (iconName || appNames.length)) && !(iconName && appIconDirectory))
+            return "";
+        const flags = preferMonochrome && trayItem?.status !== Status.NeedsAttention ? ["--prefer-monochrome"] : [];
+        return JSON.stringify(flags.concat(["--", iconTheme, iconName, String(imageSize), String(Math.max(1, Math.ceil(Screen.devicePixelRatio))), appIconDirectory], appNames));
+    }
     readonly property string nativeIcon: {
         if (appIconDirectory)
             return icon;
@@ -85,7 +91,7 @@ Item {
             if (!request)
                 return;
             const helper = Paths.strip(Qt.resolvedUrl("icon_theme.py"));
-            Proc.runCommand(null, ["python3", helper, "lookup", "--"].concat(JSON.parse(request)), (output, code) => {
+            Proc.runCommand(null, ["python3", helper, "lookup"].concat(JSON.parse(request)), (output, code) => {
                 if (request === root.lookupKey && code === 0)
                     root.themeIcon = output.trim();
             }, 0, 5000, root);

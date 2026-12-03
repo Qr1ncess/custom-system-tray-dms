@@ -25,14 +25,30 @@ class ApplicationIconLookupTest(unittest.TestCase):
         path.touch()
         return path
 
-    def resolve(self, tray_name="", app_names=(), app_directory=""):
+    def resolve(self, tray_name="", app_names=(), app_directory="", prefer_monochrome=False):
         return lookup("Example", tray_name, 32, 1, app_directory,
-                      [self.base], [self.base], app_names)
+                      [self.base], [self.base], app_names, prefer_monochrome)
 
     def test_themed_app_icon_takes_priority_over_native_tray_variant(self):
         self.icon("steam_tray_mono", "panel")
         themed = self.icon("steam")
         self.assertEqual(self.resolve("steam_tray_mono", ["steam"]), themed)
+
+    def test_monochrome_prefers_an_explicit_tray_variant(self):
+        self.icon("steam")
+        steam_mono = self.icon("steam_tray_mono", "panel")
+        self.assertEqual(self.resolve("steam_tray_mono", ["steam"], prefer_monochrome=True),
+                         steam_mono)
+
+    def test_pixmap_only_items_can_use_a_themed_symbolic_variant(self):
+        self.icon("notion")
+        symbolic = self.icon("notion-symbolic")
+        self.assertEqual(self.resolve(app_names=["Notion"], prefer_monochrome=True), symbolic)
+
+    def test_monochrome_falls_back_to_the_regular_icon_when_no_variant_exists(self):
+        regular = self.icon("teams-for-linux")
+        self.assertEqual(self.resolve(app_names=["teams-for-linux"], prefer_monochrome=True),
+                         regular)
 
     def test_pixmap_only_items_match_application_names_and_reverse_dns_aliases(self):
         teams = self.icon("teams-for-linux")

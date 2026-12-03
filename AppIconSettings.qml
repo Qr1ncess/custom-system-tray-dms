@@ -13,6 +13,7 @@ Column {
 
     required property PluginSettings settings
     required property var themes
+    required property int settingsRevision
 
     property var savedIcons: []
     property string selectedId: ""
@@ -67,6 +68,7 @@ Column {
         };
     }
 
+    onSettingsRevisionChanged: loadValue()
     Component.onCompleted: loadValue()
 
     DDropdown {
