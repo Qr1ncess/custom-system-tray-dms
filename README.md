@@ -38,6 +38,7 @@ Open **DMS Settings → Plugins → Custom System Tray**.
 - **Icons** — Follow the DMS icon theme or select an installed theme. **Prefer monochrome** uses symbolic or monochrome variants where available. When no theme icon matches, the tray uses the application's icon. **Normalize visible icon size** compensates for transparent margins around icon artwork.
 - **Layout** — Set icon size, spacing, and outer padding manually or derive them from the bar dimensions. Choose square cells or fit cells to the bar.
 - **Color and opacity** — Use original colors, the DMS accent, or a custom tint. Tint intensity, saturation, and opacity are configurable.
+- **Background** — Follow the DMS palette, select a custom color, or turn off the tray background. Background opacity applies to the bar widget and the hidden-icons popup.
 - **App overrides** — Assign a local image or select an icon from installed themes in a separate window. **Restore default icon** clears the override. **Tray visibility** sets an app to follow the global setting, stay on the bar, or stay behind the arrow.
 - **Tray behavior** — **Always collapsed** keeps eligible icons behind the arrow by default. **Side arrow** reveals them on the bar, and **Down arrow** opens a popup. On horizontal bars, the side arrow can be placed at either end. The context menu follows the DMS palette by default and can be set to **Light** or **Dark**. Tooltips, passive items, and attention markers can also be configured here.
 

@@ -20,6 +20,8 @@ PluginSettings {
     readonly property bool autoGaps: setting("autoGaps", false)
     readonly property bool squareCells: setting("squareCells", true)
     readonly property string colorMode: setting("colorMode", "original")
+    readonly property string backgroundMode: setting("backgroundMode", "system")
+    readonly property color backgroundColor: setting("backgroundColor", "#24212B")
     readonly property color tintColor: {
         const value = setting("iconColor", "#8AADF4");
         return typeof value === "string" ? value : "#8AADF4";
@@ -238,6 +240,62 @@ PluginSettings {
             maximum: 100
             unit: "%"
             onSliderValueChanged: value => root.saveValue("iconOpacity", value)
+        }
+    }
+
+    SettingsCard {
+        title: I18n.trFor("customSystemTray", "Background")
+        collapsible: true
+        expanded: false
+
+        SettingsButtonGroupRow {
+            text: I18n.trFor("customSystemTray", "Tray background")
+            description: I18n.trFor("customSystemTray", "Applies to the tray widget and its hidden-icons popup.")
+            model: [I18n.trFor("customSystemTray", "Follow DMS"), I18n.trFor("customSystemTray", "Custom color"), I18n.trFor("customSystemTray", "Off")]
+            values: ["system", "custom", "off"]
+            value: root.backgroundMode
+            onValueSelected: value => root.saveValue("backgroundMode", value)
+        }
+
+        SettingsRow {
+            visible: root.backgroundMode === "custom"
+            title: I18n.trFor("customSystemTray", "Background color")
+
+            Row {
+                spacing: Theme.spacingS
+                anchors.verticalCenter: parent.verticalCenter
+
+                DColorSwatch {
+                    width: Theme.iconSize
+                    height: width
+                    swatchColor: root.backgroundColor
+                }
+
+                DButton {
+                    text: String(root.backgroundColor)
+                    variant: "tonal"
+                    Accessible.name: I18n.trFor("customSystemTray", "Background color")
+                    onClicked: {
+                        const picker = PopoutService.colorPickerModal;
+                        if (!picker)
+                            return;
+                        picker.selectedColor = root.backgroundColor;
+                        picker.pickerTitle = I18n.trFor("customSystemTray", "Background color");
+                        picker.onColorSelectedCallback = color => root.saveValue("backgroundColor", String(color));
+                        picker.show();
+                    }
+                }
+            }
+        }
+
+        SettingsSliderRow {
+            visible: root.backgroundMode !== "off"
+            text: I18n.trFor("customSystemTray", "Background opacity")
+            value: root.setting("backgroundOpacity", 100)
+            minimum: 0
+            maximum: 100
+            unit: "%"
+            onSliderValueChanged: value => root.saveValue("backgroundOpacity", value)
         }
     }
 

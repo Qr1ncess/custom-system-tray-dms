@@ -106,6 +106,10 @@ PluginComponent {
             readonly property real iconScale: strip.Screen.devicePixelRatio
             readonly property bool vertical: root.isVertical
             readonly property var options: root.pluginData
+            readonly property string backgroundMode: options.backgroundMode || "system"
+            readonly property color backgroundColor: options.backgroundColor || "#24212B"
+            readonly property real backgroundAlpha: Math.max(0, Math.min(100, options.backgroundOpacity ?? 100)) / 100
+            readonly property bool backgroundOff: backgroundMode === "off" || backgroundAlpha === 0
             readonly property bool squareCells: options.squareCells !== false
             readonly property int thickness: Math.max(1, Math.floor(root.widgetThickness))
             readonly property int crossPaddingLimit: Math.floor((thickness - 1) / 2)
@@ -200,6 +204,23 @@ PluginComponent {
                 target: strip.pillHost
                 property: "enableBackgroundHover"
                 value: false
+            }
+
+            Binding {
+                target: strip.pillHost
+                property: "widgetBackground"
+                when: strip.pillHost !== null && (strip.backgroundMode !== "system" || strip.backgroundOff)
+                value: !strip.backgroundOff
+            }
+
+            Binding {
+                target: strip.pillHost
+                property: "fillColor"
+                when: strip.pillHost !== null && !strip.backgroundOff && (strip.backgroundMode === "custom" || strip.backgroundAlpha < 1)
+                value: {
+                    const base = strip.backgroundMode === "custom" ? strip.backgroundColor : strip.pillHost?.defaultFillColor ?? Qt.rgba(0, 0, 0, 0);
+                    return Theme.withAlpha(base, base.a * strip.backgroundAlpha);
+                }
             }
 
             Binding {
@@ -381,9 +402,14 @@ PluginComponent {
                     shown: overflow.visible && overflow.artworkVisible
                     openingEdge: overflow.openingEdge
                     radius: Theme.cornerRadiusM
-                    color: Theme.readableSurface
-                    border.color: Theme.outlineVariant
-                    border.width: 1
+                    color: {
+                        if (strip.backgroundOff)
+                            return "transparent";
+                        const base = strip.backgroundMode === "custom" ? strip.backgroundColor : Theme.readableSurface;
+                        return Theme.withAlpha(base, base.a * strip.backgroundAlpha);
+                    }
+                    border.color: Theme.withAlpha(Theme.outlineVariant, Theme.outlineVariant.a * strip.backgroundAlpha)
+                    border.width: strip.backgroundOff ? 0 : 1
 
                     Flickable {
                         id: popupScroll
