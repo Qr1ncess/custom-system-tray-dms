@@ -9,6 +9,8 @@ import qs.Common
 Item {
     id: root
 
+    required property Item dragController
+    required property bool folded
     required property TrayContextMenu contextMenu
     required property SystemTrayItem trayItem
     required property string edge
@@ -75,6 +77,7 @@ Item {
     property string failedThemeIcon: ""
     property string failedCustomIcon: ""
     property bool tooltipVisible: false
+    readonly property var dropIndicator: dragController.dropTarget?.item === root ? dragController.dropTarget : null
 
     onCustomIconChanged: failedCustomIcon = ""
 
@@ -139,7 +142,7 @@ Item {
         anchors.centerIn: parent
         width: root.imageSize
         height: root.imageSize
-        opacity: root.iconOpacity
+        opacity: root.iconOpacity * (root.dragController.dragSource === root ? 0.45 : 1)
 
         Item {
             anchors.fill: parent
@@ -206,15 +209,55 @@ Item {
         }
     }
 
+    Rectangle {
+        visible: root.dropIndicator !== null
+        readonly property bool vertical: root.dropIndicator?.vertical === true
+        width: vertical ? root.width : 2
+        height: vertical ? 2 : root.height
+        x: !vertical && root.dropIndicator?.trailingHalf ? root.width - width : 0
+        y: vertical && root.dropIndicator?.trailingHalf ? root.height - height : 0
+        radius: 1
+        color: Theme.primary
+    }
+
     MouseArea {
         id: mouse
+        property bool leftPress: false
+        property bool dragged: false
+
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: dragged && pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        drag.target: leftPress && root.trayItem.id ? dragProxy : null
 
-        onPressed: root.tooltipVisible = false
+        Item {
+            id: dragProxy
+        }
+
+        onPressed: event => {
+            root.tooltipVisible = false;
+            leftPress = event.button === Qt.LeftButton;
+            dragged = false;
+        }
+        onPositionChanged: event => {
+            if (drag.active) {
+                dragged = true;
+                root.dragController.updateDrag(root, mapToGlobal(event.x, event.y));
+            }
+        }
+        onReleased: event => {
+            if (dragged)
+                root.dragController.finishDrag(root, mapToGlobal(event.x, event.y));
+            leftPress = false;
+        }
+        onCanceled: {
+            root.dragController.cancelDrag(root);
+            leftPress = false;
+        }
         onClicked: event => {
+            if (dragged)
+                return;
             if (event.button === Qt.RightButton)
                 root.openMenu(event.x, event.y);
             else if (event.button === Qt.MiddleButton)
@@ -237,7 +280,7 @@ Item {
     }
 
     Timer {
-        running: root.showTooltip && mouse.containsMouse && !mouse.pressed && !root.contextMenu.visible
+        running: root.showTooltip && mouse.containsMouse && !mouse.pressed && !root.contextMenu.visible && !root.dragController.dragSource
         interval: 650
         onTriggered: root.tooltipVisible = true
     }

@@ -8,6 +8,8 @@ import qs.Common
 Grid {
     id: root
 
+    required property Item dragController
+    required property bool folded
     required property var items
     required property var options
     required property var customIcons
@@ -25,6 +27,22 @@ Grid {
         return icons.length === items.length && icons.every(icon => icon.artworkReady);
     }
 
+    function targetAt(position: point, vertical: bool): var {
+        const point = mapFromGlobal(position.x, position.y);
+        const button = childAt(point.x, point.y);
+        if (!(button instanceof TrayButton) || !button.enabled || !button.trayItem.id || button.trayItem.id === dragController.dragSource?.trayItem?.id)
+            return null;
+        const trailingHalf = vertical ? point.y - button.y >= button.height / 2 : point.x - button.x >= button.width / 2;
+        const after = vertical || effectiveLayoutDirection === Qt.LeftToRight ? trailingHalf : !trailingHalf;
+        return {
+            item: button,
+            folded,
+            after,
+            vertical,
+            trailingHalf
+        };
+    }
+
     TrayContextMenu {
         id: trayMenu
         themeMode: root.options.menuTheme || "system"
@@ -38,6 +56,8 @@ Grid {
         TrayButton {
             required property SystemTrayItem modelData
 
+            dragController: root.dragController
+            folded: root.folded
             contextMenu: trayMenu
             trayItem: modelData
             edge: root.edge

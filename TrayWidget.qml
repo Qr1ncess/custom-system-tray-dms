@@ -14,7 +14,12 @@ PluginComponent {
 
     readonly property bool showPassive: pluginData.showPassive === true
     readonly property string iconTheme: pluginData.iconTheme && pluginData.iconTheme !== "@dms" ? pluginData.iconTheme : (IconThemeService.managedTheme || Quickshell.env("QS_ICON_THEME") || "")
-    readonly property var trayItems: SystemTray.items.values.filter(item => !TrayMenuManager.isEnvHidden(item.id) && (root.showPassive || item.status !== Status.Passive))
+    readonly property var availableItems: SystemTray.items.values.filter(item => !TrayMenuManager.isEnvHidden(item.id) && (root.showPassive || item.status !== Status.Passive))
+    readonly property var savedOrder: Array.isArray(pluginData.trayOrder) ? pluginData.trayOrder : []
+    readonly property var trayItems: {
+        const ranks = new Map(savedOrder.map((appId, index) => [appId, index]));
+        return availableItems.slice().sort((first, second) => (ranks.get(first.id) ?? ranks.size) - (ranks.get(second.id) ?? ranks.size));
+    }
 
     readonly property bool collapseByDefault: pluginData.collapseTray === true
     readonly property bool revealInPopup: pluginData.trayRevealMode === "popup"
@@ -30,6 +35,28 @@ PluginComponent {
         return mode === "show" || (!collapseByDefault && mode !== "hide");
     })
     readonly property var foldedItems: trayItems.filter(item => !pinnedItems.includes(item))
+
+    function moveIcon(source: var, target: var, folded: bool, after: bool) {
+        if (!pluginService || !pluginId || !source?.id || !trayItems.includes(source) || (target && (!trayItems.includes(target) || source.id === target.id)))
+            return;
+
+        if (target) {
+            const order = Array.from(new Set(savedOrder.concat(trayItems.map(item => item.id))));
+            order.splice(order.indexOf(source.id), 1);
+            order.splice(order.indexOf(target.id) + (after ? 1 : 0), 0, source.id);
+            pluginService.savePluginData(pluginId, "trayOrder", order);
+        }
+
+        if (folded !== foldedItems.includes(source)) {
+            const rules = Array.isArray(pluginData.appVisibility) ? pluginData.appVisibility.filter(rule => rule?.appId !== source.id) : [];
+            rules.push({
+                appId: source.id,
+                title: source.title || source.tooltipTitle || source.id,
+                mode: folded ? "hide" : "show"
+            });
+            pluginService.savePluginData(pluginId, "appVisibility", rules);
+        }
+    }
 
     function updateVisibility() {
         setVisibilityOverride(trayItems.length > 0);
@@ -49,6 +76,9 @@ PluginComponent {
 
             property Item pillHost: null
             property bool inlineExpanded: false
+            property Item dragSource: null
+            property point dragPosition
+            readonly property var dropTarget: dragSource ? targetAt(dragPosition) : null
             readonly property string edge: root.axis?.edge ?? (vertical ? "left" : "top")
             readonly property bool arrowOnRight: !vertical && !root.revealInPopup && options.trayArrowSide === "right"
             readonly property bool hasFoldedItems: root.foldedItems.length > 0
@@ -117,6 +147,51 @@ PluginComponent {
                 pillHost = null;
             }
 
+            function containsPoint(item: Item, point: point): bool {
+                return item.visible && item.enabled && item.contains(item.mapFromGlobal(point.x, point.y));
+            }
+
+            function targetAt(point: point): var {
+                // The arrow and overflow grid may be in different Wayland surfaces.
+                if (containsPoint(arrow, point))
+                    return {
+                        item: arrow,
+                        folded: !dragSource.folded
+                    };
+                if (overflow.visible && overflow.artworkVisible && containsPoint(popupScroll, point)) {
+                    const target = popupGrid.targetAt(point, false);
+                    if (target)
+                        return target;
+                }
+                if (containsPoint(inlineReveal, point)) {
+                    const target = foldedGrid.targetAt(point, strip.vertical);
+                    if (target)
+                        return target;
+                }
+                return pinnedGrid.targetAt(point, strip.vertical);
+            }
+
+            function updateDrag(source: Item, position: point) {
+                if (!root.pluginService || !root.pluginId)
+                    return;
+                dragPosition = position;
+                dragSource = source;
+            }
+
+            function finishDrag(source: Item, position: point) {
+                if (dragSource !== source)
+                    return;
+                const target = targetAt(position);
+                cancelDrag(source);
+                if (target)
+                    Qt.callLater(root.moveIcon, source.trayItem, target.item.trayItem ?? null, target.folded, target.after ?? false);
+            }
+
+            function cancelDrag(source: Item) {
+                if (dragSource === source)
+                    dragSource = null;
+            }
+
             onParentChanged: Qt.callLater(findPillHost)
             Component.onCompleted: Qt.callLater(findPillHost)
 
@@ -148,7 +223,7 @@ PluginComponent {
 
                     width: strip.arrowWidth
                     height: strip.arrowHeight
-                    visible: strip.hasFoldedItems
+                    visible: strip.hasFoldedItems || strip.dragSource !== null
                     hoverEnabled: true
                     focusPolicy: Qt.TabFocus
                     text: strip.expanded ? I18n.trFor("customSystemTray", "Collapse tray") : I18n.trFor("customSystemTray", "Expand tray")
@@ -165,8 +240,8 @@ PluginComponent {
 
                     background: Rectangle {
                         radius: Theme.cornerRadiusS
-                        color: arrow.down ? Theme.withAlpha(Theme.widgetTextColor, Theme.stateLayerPressed) : arrow.hovered || arrow.visualFocus ? Theme.withAlpha(Theme.widgetTextColor, Theme.stateLayerHover) : "transparent"
-                        border.width: arrow.visualFocus ? Math.max(1, Theme.focusRingWidth) : 0
+                        color: strip.dropTarget?.item === arrow || arrow.down ? Theme.withAlpha(Theme.widgetTextColor, Theme.stateLayerPressed) : arrow.hovered || arrow.visualFocus ? Theme.withAlpha(Theme.widgetTextColor, Theme.stateLayerHover) : "transparent"
+                        border.width: arrow.visualFocus || strip.dropTarget?.item === arrow ? Math.max(1, Theme.focusRingWidth) : 0
                         border.color: Theme.focusRingColor
                     }
 
@@ -214,6 +289,8 @@ PluginComponent {
 
                     TrayIconGrid {
                         id: foldedGrid
+                        dragController: strip
+                        folded: true
 
                         onIconsReadyChanged: {
                             if (strip.inlineExpanded && iconsReady)
@@ -238,13 +315,15 @@ PluginComponent {
                 }
 
                 Item {
-                    readonly property int gap: strip.hasFoldedItems ? strip.iconSpacing : 0
+                    readonly property int gap: arrow.visible ? strip.iconSpacing : 0
                     visible: root.pinnedItems.length > 0
                     width: pinnedGrid.implicitWidth + (strip.vertical ? 0 : gap)
                     height: pinnedGrid.implicitHeight + (strip.vertical ? gap : 0)
 
                     TrayIconGrid {
                         id: pinnedGrid
+                        dragController: strip
+                        folded: false
                         x: !strip.vertical && !strip.arrowOnRight ? parent.gap : 0
                         y: strip.vertical ? parent.gap : 0
                         items: root.pinnedItems
@@ -307,12 +386,14 @@ PluginComponent {
                     border.width: 1
 
                     Flickable {
+                        id: popupScroll
                         anchors.fill: parent
                         anchors.margins: overflow.padding
                         clip: true
                         contentWidth: width
                         contentHeight: popupGrid.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
+                        acceptedButtons: Qt.NoButton
                         focus: true
 
                         Keys.onEscapePressed: overflow.visible = false
@@ -322,6 +403,8 @@ PluginComponent {
 
                         TrayIconGrid {
                             id: popupGrid
+                            dragController: strip
+                            folded: true
 
                             onIconsReadyChanged: {
                                 if (overflow.visible && iconsReady)

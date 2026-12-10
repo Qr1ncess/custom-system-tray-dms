@@ -43,6 +43,8 @@ Open **DMS Settings → Plugins → Custom System Tray**.
 
 ## Controls
 
+Drag icons with the left mouse button to reorder them. Drop an icon on the arrow to move it between the bar and the hidden section. The arrow appears during a drag even if no icons are hidden. DMS saves the order and visibility changes.
+
 Left-click activates an app or opens its menu if the app only supports menu interaction. Right-click opens the context menu. Middle-click and scroll actions depend on the application.
 
 Use **Tab** to move between controls, **Enter** or **Space** to activate the focused icon, and the **Menu** key to open its context menu.
