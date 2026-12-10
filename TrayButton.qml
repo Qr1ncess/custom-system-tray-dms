@@ -77,7 +77,6 @@ Item {
     property string failedThemeIcon: ""
     property string failedCustomIcon: ""
     property bool tooltipVisible: false
-    readonly property var dropIndicator: dragController.dropTarget?.item === root ? dragController.dropTarget : null
 
     onCustomIconChanged: failedCustomIcon = ""
 
@@ -207,17 +206,6 @@ Item {
             color: Theme.error
             visible: root.showAttention && root.trayItem?.status === Status.NeedsAttention
         }
-    }
-
-    Rectangle {
-        visible: root.dropIndicator !== null
-        readonly property bool vertical: root.dropIndicator?.vertical === true
-        width: vertical ? root.width : 2
-        height: vertical ? 2 : root.height
-        x: !vertical && root.dropIndicator?.trailingHalf ? root.width - width : 0
-        y: vertical && root.dropIndicator?.trailingHalf ? root.height - height : 0
-        radius: 1
-        color: Theme.primary
     }
 
     MouseArea {
