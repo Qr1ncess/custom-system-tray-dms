@@ -21,7 +21,6 @@ Grid {
     required property int imageSize
 
     readonly property color tintColor: options.colorMode === "custom" ? (options.iconColor || "#8AADF4") : Theme.primary
-    readonly property var dropIndicator: dragController.dropTarget?.grid === root ? dragController.dropTarget : null
 
     readonly property bool iconsReady: {
         const icons = Array.from(children).filter(child => child instanceof TrayButton);
@@ -54,28 +53,11 @@ Grid {
         const edge = trailingHalf ? start + size : start;
         return {
             item: target,
-            grid: root,
             folded,
             after: target === button ? after : !after,
             vertical,
             center: sameLine ? edge + (trailingHalf ? halfGap : -halfGap) : edge + (trailingHalf ? -1 : 1)
         };
-    }
-
-    Item {
-        // A zero-sized container keeps the marker out of the Grid layout.
-        visible: root.dropIndicator !== null
-        z: 1
-
-        Rectangle {
-            readonly property bool vertical: root.dropIndicator?.vertical === true
-            width: vertical ? root.cellWidth : 2
-            height: vertical ? 2 : root.cellHeight
-            x: vertical ? root.dropIndicator?.item.x ?? 0 : (root.dropIndicator?.center ?? 1) - width / 2
-            y: vertical ? (root.dropIndicator?.center ?? 1) - height / 2 : root.dropIndicator?.item.y ?? 0
-            radius: 1
-            color: Theme.primary
-        }
     }
 
     TrayContextMenu {

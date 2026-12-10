@@ -77,6 +77,7 @@ Item {
     property string failedThemeIcon: ""
     property string failedCustomIcon: ""
     property bool tooltipVisible: false
+    readonly property var dropIndicator: dragController.dropTarget?.item === root ? dragController.dropTarget : null
 
     onCustomIconChanged: failedCustomIcon = ""
 
@@ -206,6 +207,20 @@ Item {
             color: Theme.error
             visible: root.showAttention && root.trayItem?.status === Status.NeedsAttention
         }
+    }
+
+    Rectangle {
+        visible: root.dropIndicator !== null
+        readonly property bool vertical: root.dropIndicator?.vertical === true
+        readonly property real center: root.dropIndicator?.center ?? 0
+        width: vertical ? root.width : 2
+        height: vertical ? 2 : root.height
+        // The grid supplies the insertion slot in its own coordinates.
+        x: vertical ? 0 : center - root.x - width / 2
+        y: vertical ? center - root.y - height / 2 : 0
+        z: 1
+        radius: 1
+        color: Theme.primary
     }
 
     MouseArea {
