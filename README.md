@@ -1,6 +1,6 @@
 # Custom System Tray for DMS
 
-![Custom System Tray shown expanded and collapsed, alongside the icon settings in DMS](screenshots/custom-system-tray.png)
+![Custom System Tray with the inline tray collapsed](screenshots/custom-system-tray.png)
 
 Custom System Tray is a StatusNotifier widget for Dux Modular Shell (DMS) on Hyprland. It can replace the built-in **System Tray** on horizontal and vertical bars.
 
@@ -15,6 +15,10 @@ Custom System Tray is a StatusNotifier widget for Dux Modular Shell (DMS) on Hyp
 | Hidden icons popup | App context menu |
 | --- | --- |
 | ![Tray arrow with two hidden icons displayed in a popup below the panel](screenshots/hidden-icons-popup.png) | ![YouTube Music Desktop context menu opened from its tray icon](screenshots/context-menu.png) |
+
+### Icon settings
+
+![DMS plugin settings showing the icon theme, monochrome variants, and size normalization](screenshots/icon-settings.png)
 
 ## Requirements
 
