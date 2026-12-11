@@ -4,6 +4,18 @@
 
 Custom System Tray is a StatusNotifier widget for Dux Modular Shell (DMS) on Hyprland. It can replace the built-in **System Tray** on horizontal and vertical bars.
 
+## Screenshots
+
+![DankBar with Custom System Tray near the right end of the panel](screenshots/dankbar-overview.png)
+
+| Collapsed inline tray | Expanded inline tray |
+| --- | --- |
+| ![Collapsed tray with four visible icons and a side arrow](screenshots/inline-collapsed.png) | ![Expanded tray with the Microsoft Teams icon visible beside the arrow](screenshots/inline-expanded.png) |
+
+| Hidden icons popup | App context menu |
+| --- | --- |
+| ![Tray arrow with two hidden icons displayed in a popup below the panel](screenshots/hidden-icons-popup.png) | ![YouTube Music Desktop context menu opened from its tray icon](screenshots/context-menu.png) |
+
 ## Requirements
 
 - DMS 2.1.2 or newer and Python 3.
