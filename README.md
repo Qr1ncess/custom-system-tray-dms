@@ -6,6 +6,9 @@ Custom System Tray is a StatusNotifier widget for Dux Modular Shell (DMS) on Hyp
 
 ## Screenshots
 
+<details>
+<summary>View screenshots</summary>
+
 ![DankBar with Custom System Tray near the right end of the panel](screenshots/dankbar-overview.png)
 
 | Collapsed inline tray | Expanded inline tray |
@@ -19,6 +22,8 @@ Custom System Tray is a StatusNotifier widget for Dux Modular Shell (DMS) on Hyp
 ### Icon settings
 
 ![DMS plugin settings showing the icon theme, monochrome variants, and size normalization](screenshots/icon-settings.png)
+
+</details>
 
 ## Requirements
 
