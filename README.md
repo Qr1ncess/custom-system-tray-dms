@@ -1,5 +1,7 @@
 # Custom System Tray for DMS
 
+![Custom System Tray shown expanded and collapsed, alongside the icon settings in DMS](screenshots/custom-system-tray.png)
+
 Custom System Tray is a StatusNotifier widget for Dux Modular Shell (DMS) on Hyprland. It can replace the built-in **System Tray** on horizontal and vertical bars.
 
 ## Requirements
